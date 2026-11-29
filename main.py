@@ -1,0 +1,240 @@
+from collections import defaultdict
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import time
+from urllib.parse import parse_qsl
+
+import requests
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+
+from company_engine import analyze_company
+
+app = FastAPI(title="Company X-Ray")
+BASE_DIR = Path(__file__).resolve().parent
+
+
+@app.middleware("http")
+async def verify_cloudflare_proxy(request: Request, call_next):
+    proxy_secret = os.getenv("PROXY_SECRET", "").strip()
+    if not proxy_secret or request.url.path == "/health":
+        return await call_next(request)
+
+    incoming = request.headers.get("X-Proxy-Secret", "")
+    if not hmac.compare_digest(incoming, proxy_secret):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Прямой доступ к серверу запрещён."},
+        )
+    return await call_next(request)
+
+
+RATE_LIMIT_MAX_REQ = 18
+RATE_LIMIT_WINDOW_SEC = 60
+INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
+
+_rate_buckets: dict[str, list[float]] = defaultdict(list)
+
+POPULAR_COMPANIES = [
+    # США
+    {"symbol": "NVDA", "name": "NVIDIA Corporation", "exchange": "NASDAQ"},
+    {"symbol": "AAPL", "name": "Apple Inc.", "exchange": "NASDAQ"},
+    {"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ"},
+    {"symbol": "AMZN", "name": "Amazon.com, Inc.", "exchange": "NASDAQ"},
+    {"symbol": "GOOGL", "name": "Alphabet Inc.", "exchange": "NASDAQ"},
+    {"symbol": "META", "name": "Meta Platforms, Inc.", "exchange": "NASDAQ"},
+    {"symbol": "TSLA", "name": "Tesla, Inc.", "exchange": "NASDAQ"},
+    {"symbol": "AVGO", "name": "Broadcom Inc.", "exchange": "NASDAQ"},
+    {"symbol": "AMD", "name": "Advanced Micro Devices", "exchange": "NASDAQ"},
+    {"symbol": "PLTR", "name": "Palantir Technologies", "exchange": "NASDAQ"},
+    {"symbol": "TSM", "name": "TSMC (ADR)", "exchange": "NYSE"},
+    {"symbol": "BRK-B", "name": "Berkshire Hathaway", "exchange": "NYSE"},
+    {"symbol": "JPM", "name": "JPMorgan Chase & Co.", "exchange": "NYSE"},
+    {"symbol": "LLY", "name": "Eli Lilly and Company", "exchange": "NYSE"},
+    {"symbol": "KO", "name": "The Coca-Cola Company", "exchange": "NYSE"},
+    {"symbol": "BABA", "name": "Alibaba Group (ADR)", "exchange": "NYSE"},
+    # Казахстан (KASE / AIX / GDR)
+    {"symbol": "KSPI", "name": "Kaspi.kz (NASDAQ / KASE)", "exchange": "NASDAQ/KASE"},
+    {"symbol": "HSBK", "name": "Halyk Bank (KASE / GDR)", "exchange": "KASE/LSE"},
+    {"symbol": "KZAP", "name": "Казатомпром (KASE / GDR)", "exchange": "KASE/LSE"},
+    {"symbol": "AIRA", "name": "Air Astana (AIX / GDR)", "exchange": "AIX/LSE"},
+    {"symbol": "KMGZ", "name": "КазМунайГаз", "exchange": "KASE"},
+    {"symbol": "CCBN", "name": "Банк ЦентрКредит", "exchange": "KASE"},
+    {"symbol": "KCEL", "name": "Kcell", "exchange": "KASE"},
+    {"symbol": "KZTK", "name": "Казахтелеком", "exchange": "KASE"},
+    {"symbol": "KEGC", "name": "KEGOC", "exchange": "KASE"},
+    {"symbol": "KZTO", "name": "КазТрансОйл", "exchange": "KASE"},
+    # Европа
+    {"symbol": "ASML.AS", "name": "ASML Holding N.V.", "exchange": "Euronext"},
+    {"symbol": "SAP.DE", "name": "SAP SE", "exchange": "XETRA"},
+    {"symbol": "MC.PA", "name": "LVMH Moët Hennessy", "exchange": "Euronext"},
+    {"symbol": "NVO", "name": "Novo Nordisk (ADR)", "exchange": "NYSE"},
+    {"symbol": "SIE.DE", "name": "Siemens AG", "exchange": "XETRA"},
+]
+
+
+def _client_ip(request: Request) -> str:
+    cf_ip = request.headers.get("CF-Connecting-IP")
+    if cf_ip:
+        return cf_ip.strip()
+    xff = request.headers.get("X-Forwarded-For")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "anon"
+
+
+def check_rate_limit(key: str) -> None:
+    now = time.time()
+    recent = [ts for ts in _rate_buckets[key] if now - ts < RATE_LIMIT_WINDOW_SEC]
+    if len(recent) >= RATE_LIMIT_MAX_REQ:
+        raise HTTPException(
+            status_code=429,
+            detail="Слишком много запросов. Подождите минуту перед следующим анализом.",
+        )
+    recent.append(now)
+    _rate_buckets[key] = recent
+
+
+def verify_telegram_access(init_data: str) -> dict:
+    bot_token = os.getenv("BOT_TOKEN", "").strip()
+    chat_id = os.getenv("CHAT_ID", "").strip()
+
+    if not bot_token or not chat_id:
+        return {"allowed": True, "mode": "open", "user_id": None}
+
+    if not init_data:
+        raise HTTPException(
+            status_code=403,
+            detail="Откройте приложение через кнопку в Telegram-боте.",
+        )
+
+    parsed = dict(parse_qsl(init_data, keep_blank_values=True))
+    received_hash = parsed.pop("hash", "")
+    if not received_hash:
+        raise HTTPException(status_code=403, detail="Некорректные данные авторизации Telegram.")
+
+    try:
+        auth_date = int(parsed.get("auth_date", "0"))
+    except ValueError:
+        auth_date = 0
+    if auth_date <= 0 or (time.time() - auth_date) > INIT_DATA_MAX_AGE_SEC:
+        raise HTTPException(
+            status_code=403,
+            detail="Сессия устарела. Закройте и заново откройте мини-приложение в Telegram.",
+        )
+
+    data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    calc_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+
+    if not hmac.compare_digest(calc_hash, received_hash):
+        raise HTTPException(status_code=403, detail="Не удалось подтвердить подпись Telegram.")
+
+    try:
+        user_info = json.loads(parsed.get("user", "{}"))
+        user_id = user_info.get("id")
+    except Exception:
+        user_id = None
+
+    if not user_id:
+        raise HTTPException(status_code=403, detail="Не удалось определить пользователя Telegram.")
+
+    try:
+        resp = requests.get(
+            f"https://api.telegram.org/bot{bot_token}/getChatMember",
+            params={"chat_id": chat_id, "user_id": user_id},
+            timeout=5,
+        )
+        data = resp.json()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Не удалось связаться с Telegram для проверки подписки.")
+
+    if not data.get("ok"):
+        raise HTTPException(status_code=403, detail="Доступ только для участников закрытого чата.")
+
+    status = data.get("result", {}).get("status", "")
+    if status not in ("creator", "administrator", "member"):
+        raise HTTPException(status_code=403, detail="У вас нет активной подписки на закрытый чат сообщества.")
+
+    return {"allowed": True, "user_id": str(user_id)}
+
+
+@app.get("/")
+def serve_home():
+    return FileResponse(BASE_DIR / "index.html")
+
+
+@app.get("/logo.jpg")
+def serve_logo():
+    return FileResponse(BASE_DIR / "logo.jpg")
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+@app.post("/api/auth")
+def check_auth(x_telegram_init_data: str = Header(default="")):
+    return verify_telegram_access(x_telegram_init_data)
+
+
+@app.get("/api/search")
+def search_companies(
+    q: str = Query("", min_length=1, max_length=30),
+    x_telegram_init_data: str = Header(default=""),
+):
+    verify_telegram_access(x_telegram_init_data)
+    query = q.strip().upper()
+    results = []
+    seen = set()
+
+    for item in POPULAR_COMPANIES:
+        if query in item["symbol"].upper() or query in item["name"].upper():
+            results.append(item)
+            seen.add(item["symbol"])
+
+    try:
+        resp = requests.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": q.strip(), "quotesCount": 8, "newsCount": 0},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=3,
+        )
+        if resp.ok:
+            for quote in resp.json().get("quotes", []):
+                sym = quote.get("symbol")
+                qtype = quote.get("quoteType", "")
+                if not sym or sym in seen or qtype != "EQUITY":
+                    continue
+                results.append({
+                    "symbol": sym,
+                    "name": quote.get("shortname") or quote.get("longname") or sym,
+                    "exchange": quote.get("exchDisp") or quote.get("exchange") or "",
+                })
+                seen.add(sym)
+    except Exception:
+        pass
+
+    return {"results": results[:10]}
+
+
+@app.get("/api/company")
+def get_company_xray(
+    request: Request,
+    ticker: str = Query(..., min_length=1, max_length=20),
+    x_telegram_init_data: str = Header(default=""),
+):
+    auth = verify_telegram_access(x_telegram_init_data)
+    rate_key = auth.get("user_id") or _client_ip(request)
+    check_rate_limit(rate_key)
+
+    try:
+        return analyze_company(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка при анализе компании: {e}")
