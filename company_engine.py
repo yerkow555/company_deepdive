@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -15,7 +15,6 @@ warnings.filterwarnings("ignore")
 
 DB_PATH = Path(__file__).resolve().parent / "cache.db"
 
-# Валюта по суффиксу биржи
 EXCHANGE_CURRENCY = {
     ".L": "GBP",
     ".IL": "USD",
@@ -27,6 +26,10 @@ EXCHANGE_CURRENCY = {
     ".SW": "CHF",
     ".HK": "HKD",
     ".T": "JPY",
+    ".TO": "CAD",
+    ".AX": "AUD",
+    ".KS": "KRW",
+    ".TW": "TWD",
 }
 
 CURRENCY_SIGN = {
@@ -36,30 +39,174 @@ CURRENCY_SIGN = {
     "CHF": "CHF ",
     "KZT": "₸",
     "HKD": "HK$",
+    "CAD": "C$",
+    "AUD": "A$",
+    "JPY": "¥",
 }
 
-# Средний ориентир P/E по секторам для адекватной оценки «дёшево / дорого»
+# Ориентиры P/E по секторам и индустриям Finnhub
 SECTOR_PE_BENCHMARK = {
     "Technology": 28.0,
+    "Semiconductors": 30.0,
+    "Software": 32.0,
     "Communication Services": 22.0,
+    "Media": 20.0,
+    "Telecommunication": 15.0,
     "Consumer Cyclical": 22.0,
+    "Retail": 22.0,
+    "Automobiles": 18.0,
     "Consumer Defensive": 21.0,
+    "Consumer Products": 21.0,
+    "Food Products": 20.0,
+    "Beverages": 22.0,
     "Healthcare": 22.0,
+    "Health Care": 22.0,
+    "Pharmaceuticals": 19.0,
+    "Biotechnology": 25.0,
     "Financial Services": 14.0,
+    "Banking": 12.0,
+    "Insurance": 13.0,
     "Energy": 12.0,
+    "Oil & Gas": 12.0,
     "Industrials": 20.0,
+    "Aerospace & Defense": 22.0,
     "Utilities": 18.0,
     "Basic Materials": 16.0,
+    "Metals & Mining": 14.0,
     "Real Estate": 24.0,
 }
 
 # Автоматический маппинг бумаг РК с двойным листингом
 KASE_DUAL_MAP = {
-    "HSBK": ("HSBK.IL", "Halyk Bank (GDR / KASE)", "Financial Services"),
+    "HSBK": ("HSBK.IL", "Halyk Bank (GDR / KASE)", "Banking"),
     "KZAP": ("KAP.IL", "Казатомпром (GDR / KASE)", "Energy"),
     "KAP": ("KAP.IL", "Казатомпром (GDR / KASE)", "Energy"),
     "AIRA": ("AIRA.IL", "Air Astana (GDR / AIX)", "Industrials"),
     "KSPI": ("KSPI", "Kaspi.kz (NASDAQ / KASE)", "Financial Services"),
+}
+
+# Кураторская база: Суть бизнеса, Moat и ключевые риски для топ-компаний чата
+COMPANY_PROFILES = {
+    "NVDA": {
+        "business": "Мировой лидер в разработке графических процессоров (GPU) и сетевой инфраструктуры для дата-центров, ИИ-кластеров и игр. Главный драйвер прибыли — сегмент Data Center.",
+        "moat": "Программная экосистема CUDA и связка «железо + софт». Миллионы разработчиков и облачных платформ завязаны на стандарты NVIDIA, что делает переход на аналоги дорогим и долгим.",
+        "risks": "Высокая зависимость от капзатрат 4–5 техгигантов (Microsoft, Meta, Google, Amazon), разработка ими собственных ИИ-чипов и геополитическая концентрация производства на тайваньской TSMC.",
+    },
+    "AAPL": {
+        "business": "Создаёт смартфоны iPhone, компьютеры Mac, носимую электронику и высокомаржинальную экосистему сервисов (App Store, iCloud, Apple Pay, подписки).",
+        "moat": "Закрытая экосистема с огромными издержками переключения и премиальным брендом: более 2 млрд активных устройств генерируют стабильный поток сервисной выручки.",
+        "risks": "Замедление цикла обновления смартфонов, антимонопольное давление регуляторов на App Store в США/ЕС и производственная зависимость от Китая.",
+    },
+    "MSFT": {
+        "business": "Корпоративный софт (Windows, Office 365, LinkedIn), облачная платформа Azure и ИИ-решения Copilot для бизнеса по всему миру.",
+        "moat": "Глубокая интеграция в рабочие процессы корпораций (высочайшие издержки переключения) + дуополия/олигополия в глобальных облачных вычислениях.",
+        "risks": "Огромные капитальные затраты на ИИ-инфраструктуру (давление на свободный денежный поток) и жёсткая конкуренция в облаке с AWS и Google Cloud.",
+    },
+    "AMZN": {
+        "business": "Крупнейший e-commerce в США и Европе, облачный лидер AWS (главный источник операционной прибыли) и быстрорастущий рекламный бизнес.",
+        "moat": "Непревзойдённая логистическая сеть (доставка Prime), эффект масштаба и доминирование AWS в корпоративной облачной инфраструктуре.",
+        "risks": "Низкая маржинальность розничной доставки, рост конкуренции со стороны китайских маркетплейсов и капиталоёмкая гонка в ИИ-дата-центрах.",
+    },
+    "GOOGL": {
+        "business": "Поисковая система Google, видеохостинг YouTube, ОС Android, облако Google Cloud и проекты в области ИИ и беспилотников (Waymo).",
+        "moat": "Фактическая монополия в мировом поиске и цифровой рекламе, сетевой эффект YouTube и собственные ИИ-чипы (TPU).",
+        "risks": "Антимонопольные иски Минюста США и потенциальная трансформация привычного поиска под влиянием генеративных ИИ-ассистентов.",
+    },
+    "META": {
+        "business": "Владеет соцсетями и мессенджерами Facebook, Instagram, WhatsApp и Threads; более 95% выручки получает от таргетированной рекламы.",
+        "moat": "Глобальный сетевой эффект (более 3 млрд ежедневных пользователей) и мощные ИИ-алгоритмы таргетинга рекламы с высокой окупаемостью для бизнеса.",
+        "risks": "Высокие убытки подразделения Reality Labs (VR/AR), огромные расходы на ИИ-серверы и регуляторные ограничения по приватности данных.",
+    },
+    "TSLA": {
+        "business": "Производитель электромобилей, систем хранения энергии (Megapack) и разработчик программного обеспечения для автопилота (FSD) и робототехники.",
+        "moat": "Сильный бренд, собственная сеть зарядок Supercharger, вертикальная интеграция производства и крупный массив дорожных данных для обучения FSD.",
+        "risks": "Ценовые войны на рынке электромобилей (особенно против BYD), сжатие автомобильной маржи и высокая оценка, завязанная на будущий успех роботакси.",
+    },
+    "AVGO": {
+        "business": "Проектирует специализированные чипы (кастомные ИИ-ускорители ASIC, сетевые контроллеры) и владеет крупным сегментом корпоративного софта (VMware).",
+        "moat": "Ключевой партнёр техгигантов по созданию кастомных ИИ-чипов + высокая маржинальность и «липкость» корпоративного ПО VMware.",
+        "risks": "Повышенный долг после крупных поглощений (M&A) и концентрация полупроводникового бизнеса на ограниченном круге гиперскейлеров.",
+    },
+    "AMD": {
+        "business": "Разрабатывает серверные и потребительские процессоры (EPYC, Ryzen) и графические ускорители для дата-центров (линейка Instinct).",
+        "moat": "Чиплетная архитектура процессоров, позволяющая отбирать долю серверного рынка у Intel, и статус главного альтернативного поставщика ИИ-GPU после NVIDIA.",
+        "risks": "Жёсткое технологическое и программное отставание от экосистемы NVIDIA CUDA и цикличность рынка ПК и игровых консолей.",
+    },
+    "TSM": {
+        "business": "Крупнейший в мире контрактный производитель полупроводников (Foundry): выпускает передовые чипы для Apple, NVIDIA, AMD, Broadcom и Qualcomm.",
+        "moat": "Технологическая монополия на самые тонкие техпроцессы (3 нм / 2 нм) и колоссальные барьеры входа (стоимость одной фабрики превышает $20 млрд).",
+        "risks": "Геополитический риск вокруг Тайваня и огромные постоянные капзатраты (CapEx) на строительство новых заводов в США, Японии и Европе.",
+    },
+    "PLTR": {
+        "business": "Разработчик платформ анализа больших данных и корпоративного ИИ (Gotham для госструктур и обороны, Foundry/AIP для частного бизнеса).",
+        "moat": "Долгосрочные контракты с оборонными ведомствами США и НАТО, высокий уровень допуска к секретным данным и глубокая интеграция в бизнес-процессы клиентов.",
+        "risks": "Очень высокие рыночные мультипликаторы (заложен агрессивный рост) и зависимость от темпов коммерческого внедрения платформы AIP.",
+    },
+    "BRK-B": {
+        "business": "Диверсифицированный конгломерат Уоррена Баффета: страхование (GEICO), железные дороги (BNSF), энергетика, промышленность и огромный портфель акций США.",
+        "moat": "Дешёвый страховой «флоат» как источник капитала, репутация «покупателя последней инстанции» и гигантская денежная подушка в казначейских облигациях США.",
+        "risks": "Огромный размер затрудняет поиск сделок, способных существенно ускорить рост, а также переходный период управления в эпоху после Баффета.",
+    },
+    "JPM": {
+        "business": "Крупнейший банк США по активам: розничный банкинг, кредитные карты, корпоративное и инвестиционное банковское обслуживание, управление капиталом.",
+        "moat": "Эффект масштаба, самая дешёвая депозитная база, статус системно значимого «тихого убежища» в кризисы и передовые инвестиции в финтех.",
+        "risks": "Чувствительность к циклам снижения ставок ФРС (давление на чистую процентную маржу) и рост резервов при возможной рецессии в США.",
+    },
+    "LLY": {
+        "business": "Фармацевтический гигант, мировой лидер в препаратах нового поколения против диабета и ожирения (Mounjaro, Zepbound), а также в онкологии и иммунологии.",
+        "moat": "Сильнейшая патентная защита блокбастеров класса GLP-1, доказанная клиническая эффективность и масштабные производственные мощности.",
+        "risks": "Высокая оценка акций, конкуренция с Novo Nordisk и новыми молекулами на рынке похудения, а также политическое давление на цены лекарств в США.",
+    },
+    "KO": {
+        "business": "Крупнейший мировой производитель безалкогольных напитков (Coca-Cola, Sprite, Fanta, Costa Coffee и др.) по модели продажи концентратов ботлерам.",
+        "moat": "Один из самых узнаваемых брендов планеты, глобальная дистрибуция в 200+ странах и способность перекладывать инфляцию на потребителя (pricing power).",
+        "risks": "Ограниченный органический рост объёмов, тренд на здоровое питание (и влияние препаратов GLP-1) и валютные колебания за пределами США.",
+    },
+    "BABA": {
+        "business": "Китайский гигант электронной коммерции (Taobao, Tmall, AliExpress), облачных вычислений (Alibaba Cloud) и логистики (Cainiao).",
+        "moat": "Крупнейшая торговая инфраструктура Китая, сильный баланс с огромным объёмом кэша и лидерство в китайском облачном сегменте.",
+        "risks": "Жёсткая ценовая конкуренция с PDD Holdings (Pinduoduo) и JD.com, замедление потребления в Китае и геополитические/регуляторные риски ADR.",
+    },
+    "NVO": {
+        "business": "Датская фармацевтическая компания, пионер и один из двух мировых лидеров в лечении диабета и ожирения (бренды Ozempic и Wegovy).",
+        "moat": "Многолетнее лидерство в эндокринологии, мощная патентная база и высокий глобальный спрос, превышающий текущее предложение.",
+        "risks": "Обострение конкуренции с Eli Lilly, истечение части патентов в начале 2030-х и риск ценового регулирования в США.",
+    },
+    "ASML.AS": {
+        "business": "Нидерландский производитель литографического оборудования, без которого невозможно выпускать современные микрочипы.",
+        "moat": "100% мировая монополия на станки EUV-литографии: ни одна компания на планете не способна воспроизвести эту цепочку из тысяч оптических и лазерных компонентов.",
+        "risks": "Экспортные ограничения США и Нидерландов на поставки и обслуживание оборудования в Китае, а также цикличность заказов от TSMC, Intel и Samsung.",
+    },
+    "SAP.DE": {
+        "business": "Крупнейший европейский разработчик корпоративного ПО (ERP-системы для управления финансами, логистикой и персоналом крупных компаний).",
+        "moat": "Чрезвычайно высокие издержки переключения: замена ERP-системы SAP в крупной корпорации стоит десятки миллионов и несёт операционные риски.",
+        "risks": "Конкуренция в облачных решениях с Oracle, Workday и Salesforce и зависимость IT-бюджетов клиентов от состояния экономики Европы.",
+    },
+    "MC.PA": {
+        "business": "Крупнейший мировой конгломерат индустрии роскоши (Louis Vuitton, Dior, Tiffany & Co., Moët & Chandon, Sephora — более 75 домов).",
+        "moat": "Вековое наследие брендов, невозможное к копированию, контроль собственной розницы и высокая ценовая власть над состоятельной аудиторией.",
+        "risks": "Зависимость от спроса потребителей в Китае и Европе и цикличность трат на предметы роскоши при замедлении мировой экономики.",
+    },
+    "KSPI": {
+        "business": "Флагманская суперапп-экосистема Казахстана, объединяющая платежи, маркетплейс, финтех-кредитование и сервисы (e-Grocery, Travel, авто) + экспансия в Турцию (Hepsiburada).",
+        "moat": "Фактический стандарт повседневной коммерции и платежей в РК: мощный сетевой эффект между миллионами покупателей и сотнями тысяч продавцов.",
+        "risks": "Насыщение домашнего рынка Казахстана, валютный риск (выручка в тенге, листинг в USD), регуляторные изменения и риски интеграции бизнеса в Турции.",
+    },
+    "HSBK.IL": {
+        "business": "Крупнейший универсальный коммерческий банк Казахстана (Народный Банк) с лидирующими позициями в корпоративном, розничном кредитовании и страховании.",
+        "moat": "Крупнейшая и самая дешёвая база фондирования в стране, статус главного системно значимого банка РК и стабильно высокая рентабельность капитала (ROE).",
+        "risks": "Валютный риск тенге для держателей GDR в USD, макроэкономическая зависимость от экономики РК и налоговые/регуляторные инициативы в банковском секторе.",
+    },
+    "KAP.IL": {
+        "business": "Крупнейший в мире производитель природного урана (доля ~20%+ мирового первичного производства), работающий методом подземного скважинного выщелачивания.",
+        "moat": "Самая низкая себестоимость добычи урана в мире и крупнейшая ресурсная база, дающие преимущество на любом этапе сырьевого цикла.",
+        "risks": "Зависимость от спотовых и контрактных цен на уран, сложности с поставками серной кислоты, логистика экспорта и повышение ставок НДПИ в РК.",
+    },
+    "AIRA.IL": {
+        "business": "Крупнейшая авиагруппа Центральной Азии (флагман Air Astana и лоукостер FlyArystan), обслуживающая внутренние и международные маршруты.",
+        "moat": "Лидирующая доля на авиарынке Казахстана, выгодное географическое положение между Европой и Азией и высокий уровень сервиса.",
+        "risks": "Высокая чувствительность к ценам на авиатопливо, валютные расходы (лизинг в USD при части выручки в KZT) и простои самолётов из-за обслуживания двигателей Pratt & Whitney.",
+    },
 }
 
 # База фундаментала для локальных голубых фишек KASE (без зарубежного листинга)
@@ -77,11 +224,13 @@ KASE_LOCAL_DB = {
         "debt_to_equity": 0.42,
         "div_yield": 3.8,
         "beta": 0.85,
-        "desc": "Национальная нефтегазовая компания Казахстана (добыча, транспортировка, переработка).",
+        "business": "Национальная вертикально интегрированная нефтегазовая компания РК: добыча (включая доли в ТШО, Кашагане, Карачаганаке), транспортировка и переработка.",
+        "moat": "Эксклюзивный доступ к крупнейшим нефтегазовым проектам страны и контроль ключевых НПЗ и магистральной инфраструктуры.",
+        "risks": "Зависимость от мировых цен на нефть Brent, стабильности экспортного маршрута КТК и социальных обязательств на внутреннем рынке ГСМ.",
     },
     "CCBN": {
         "name": "Банк ЦентрКредит (KASE)",
-        "sector": "Financial Services",
+        "sector": "Banking",
         "currency": "KZT",
         "pe": 4.1,
         "pb": 1.15,
@@ -92,11 +241,13 @@ KASE_LOCAL_DB = {
         "debt_to_equity": None,
         "div_yield": 0.0,
         "beta": 1.10,
-        "desc": "Один из крупнейших универсальных банков Казахстана с фокусом на МСБ и розницу.",
+        "business": "Один из крупнейших универсальных частных банков Казахстана с сильным фокусом на МСБ, ипотеку, автокредитование и розничные сервисы.",
+        "moat": "Высокая операционная эффективность, сильные позиции в сегменте МСБ и быстрый рост доли рынка за последние годы.",
+        "risks": "Отсутствие регулярных дивидендов на простые акции в пользу капитализации прибыли и чувствительность к циклу базовой ставки НБ РК.",
     },
     "KCEL": {
         "name": "Kcell (KASE)",
-        "sector": "Communication Services",
+        "sector": "Telecommunication",
         "currency": "KZT",
         "pe": 14.5,
         "pb": 3.2,
@@ -107,11 +258,13 @@ KASE_LOCAL_DB = {
         "debt_to_equity": 0.95,
         "div_yield": 0.0,
         "beta": 0.90,
-        "desc": "Один из ведущих мобильных операторов РК, активно инвестирующий в инфраструктуру 5G.",
+        "business": "Один из ведущих мобильных операторов Казахстана (бренды Kcell и activ), предоставляющий голосовую связь и мобильный интернет.",
+        "moat": "Олигопольный рынок мобильной связи с высокими барьерами входа и крупной абонентской базой.",
+        "risks": "Высокие капитальные затраты на развёртывание сети 5G (давление на долг и отсутствие дивидендов) и регулирование тарифов.",
     },
     "KZTK": {
         "name": "Казахтелеком (KASE)",
-        "sector": "Communication Services",
+        "sector": "Telecommunication",
         "currency": "KZT",
         "pe": 6.8,
         "pb": 0.95,
@@ -122,7 +275,9 @@ KASE_LOCAL_DB = {
         "debt_to_equity": 0.58,
         "div_yield": 7.5,
         "beta": 0.80,
-        "desc": "Крупнейший телеком-оператор Казахстана (фиксированная связь, интернет, облачные сервисы).",
+        "business": "Крупнейший телеком-оператор РК: фиксированный широкополосный интернет, корпоративные каналы связи, дата-центры и мобильные активы.",
+        "moat": "Монопольная магистральная волоконно-оптическая инфраструктура по всей территории Казахстана.",
+        "risks": "Необходимость модернизации сетей, реструктуризация мобильного сегмента и зависимость дивидендной политики от решений мажоритария.",
     },
     "KEGC": {
         "name": "KEGOC (KASE)",
@@ -137,7 +292,9 @@ KASE_LOCAL_DB = {
         "debt_to_equity": 0.35,
         "div_yield": 9.2,
         "beta": 0.65,
-        "desc": "Системный оператор единой электроэнергетической системы РК, стабильный дивидендный профиль.",
+        "business": "Системный оператор единой электроэнергетической системы Казахстана, отвечающий за передачу электроэнергии по высоковольтным сетям.",
+        "moat": "Естественная государственная монополия на магистральные электросети с предсказуемой тарифной выручкой и регулярными дивидендами.",
+        "risks": "Государственное регулирование тарифов и масштабные инвестпрограммы по обновлению и расширению энергосетей.",
     },
     "KZTO": {
         "name": "КазТрансОйл (KASE)",
@@ -152,7 +309,9 @@ KASE_LOCAL_DB = {
         "debt_to_equity": 0.12,
         "div_yield": 8.4,
         "beta": 0.75,
-        "desc": "Национальный оператор магистральных нефтепроводов Казахстана с минимальным долгом.",
+        "business": "Национальный оператор магистральных нефтепроводов Казахстана, обеспечивающий транспортировку нефти на внутренние НПЗ и экспортные направления.",
+        "moat": "Естественная монополия на внутреннюю трубопроводную сеть и практически нулевая долговая нагрузка.",
+        "risks": "Регулируемые внутренние тарифы, рост операционных издержек и постепенное истощение зрелых месторождений на отдельных ветках.",
     },
 }
 
@@ -236,7 +395,7 @@ def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | Non
 
 def _fetch_yf_history(symbol: str) -> pd.DataFrame:
     cache_key = f"yf_hist:{symbol}"
-    cached = _cache_get(cache_key, ttl_sec=7200)  # 2 часа
+    cached = _cache_get(cache_key, ttl_sec=7200)
     if cached is not None:
         df = pd.DataFrame(cached)
         df.index = pd.to_datetime(df.index)
@@ -264,16 +423,15 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 
 def _fetch_yf_statements_metrics(symbol: str) -> dict:
-    """Резервный расчёт фундаментала напрямую из фин. отчётов (для Европы и без ключа Finnhub)."""
+    """Резервный расчёт фундаментала напрямую из фин. отчётов (для международных бирж и без ключа Finnhub)."""
     cache_key = f"yf_stmt:{symbol}"
-    cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
+    cached = _cache_get(cache_key, ttl_sec=43200)
     if cached is not None:
         return cached
 
     out = {}
     try:
         tk = yf.Ticker(symbol)
-        # Пробуем аккуратно прочитать fast_info (он почти не ловит 401)
         try:
             fi = tk.fast_info
             if fi:
@@ -284,7 +442,6 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
         except Exception:
             pass
 
-        # Прямые таблицы отчётности
         inc = tk.income_stmt
         bal = tk.balance_sheet
         cf = tk.cashflow
@@ -348,7 +505,108 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
     return out
 
 
-# ---------------- Математика: Теханализ, Reverse DCF, Скоринг ----------------
+def _fetch_insiders(symbol: str) -> dict | None:
+    today = datetime.now(timezone.utc).date()
+    six_months_ago = today - timedelta(days=180)
+    resp = _finnhub_get(
+        "/stock/insider-sentiment",
+        {"symbol": symbol, "from": six_months_ago.isoformat(), "to": today.isoformat()},
+        ttl_sec=43200,
+    )
+    rows = resp.get("data", []) if isinstance(resp, dict) else []
+    if not rows:
+        return None
+
+    recent = rows[-6:]
+    net_change = sum(int(r.get("change", 0) or 0) for r in recent)
+    mspr_vals = [float(r["mspr"]) for r in recent if r.get("mspr") is not None]
+    avg_mspr = round(float(np.mean(mspr_vals)), 1) if mspr_vals else 0.0
+
+    if avg_mspr >= 15 or net_change > 50000:
+        verdict = "Преобладают покупки инсайдеров"
+        tone = "good"
+    elif avg_mspr <= -20 or net_change < -50000:
+        verdict = "Преобладают продажи инсайдеров"
+        tone = "warn"
+    else:
+        verdict = "Смешанная / нейтральная активность"
+        tone = "mid"
+
+    return {
+        "verdict": verdict,
+        "tone": tone,
+        "net_shares": net_change,
+        "avg_mspr": avg_mspr,
+        "months": len(recent),
+    }
+
+
+def _fetch_next_earnings(symbol: str) -> dict | None:
+    today = datetime.now(timezone.utc).date()
+    future = today + timedelta(days=120)
+    resp = _finnhub_get(
+        "/calendar/earnings",
+        {"symbol": symbol, "from": today.isoformat(), "to": future.isoformat()},
+        ttl_sec=43200,
+    )
+    items = resp.get("earningsCalendar", []) if isinstance(resp, dict) else []
+    if not items:
+        return None
+
+    valid = [x for x in items if x.get("date")]
+    if not valid:
+        return None
+    valid.sort(key=lambda x: x["date"])
+    nxt = valid[0]
+    try:
+        dt = datetime.strptime(nxt["date"], "%Y-%m-%d").date()
+        days_left = (dt - today).days
+    except Exception:
+        days_left = None
+
+    return {
+        "date": nxt["date"],
+        "days_left": days_left,
+        "eps_estimate": _safe_num(nxt.get("epsEstimate"), 2),
+    }
+
+
+def _fetch_peers_comparison(symbol: str) -> list[dict]:
+    peers_raw = _finnhub_get("/stock/peers", {"symbol": symbol}, ttl_sec=86400)
+    if not isinstance(peers_raw, list):
+        return []
+
+    candidates = [
+        p for p in peers_raw
+        if isinstance(p, str) and p != symbol and "." not in p and len(p) <= 6
+    ][:3]
+
+    out = []
+    for p in candidates:
+        m_resp = _finnhub_get("/stock/metric", {"symbol": p, "metric": "all"}, ttl_sec=43200)
+        fm = m_resp.get("metric", {}) if isinstance(m_resp, dict) else {}
+        if not fm:
+            continue
+        out.append({
+            "ticker": p,
+            "pe": _safe_num(fm.get("peBasicExclExtraTTM") or fm.get("peTTM") or fm.get("forwardPE"), 1),
+            "rev_growth": _safe_num(fm.get("revenueGrowthTTMYoy"), 1),
+            "net_margin": _safe_num(fm.get("netProfitMarginTTM"), 1),
+            "roe": _safe_num(fm.get("roeTTM"), 1),
+        })
+    return out
+
+
+# ---------------- Математика: Теханализ, Reverse DCF, Скоринг, Флаги ----------------
+
+def _safe_num(val, digits=1):
+    if val is None or (isinstance(val, float) and (np.isnan(val) or np.isinf(val))):
+        return None
+    try:
+        return round(float(val), digits)
+    except Exception:
+        return None
+
 
 def _calc_technicals(df: pd.DataFrame) -> dict:
     if df is None or len(df) < 30:
@@ -367,7 +625,6 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
     sma50 = float(close.rolling(50).mean().iloc[-1]) if len(close) >= 50 else None
     sma200 = float(close.rolling(200).mean().iloc[-1]) if len(close) >= 200 else None
 
-    # RSI (14)
     delta = close.diff()
     gain = delta.clip(lower=0).rolling(14).mean()
     loss = (-delta.clip(upper=0)).rolling(14).mean()
@@ -375,7 +632,6 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
     rsi_series = 100 - (100 / (1 + rs))
     rsi14 = float(rsi_series.iloc[-1]) if pd.notna(rsi_series.iloc[-1]) else 50.0
 
-    # MACD (12, 26, 9)
     ema12 = close.ewm(span=12, adjust=False).mean()
     ema26 = close.ewm(span=26, adjust=False).mean()
     macd_line = ema12 - ema26
@@ -419,10 +675,21 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
     }
 
 
-def _calc_reverse_dcf(pe_ratio: float | None, discount_rate: float = 0.10, terminal_g: float = 0.03) -> dict | None:
-    """Вычисляет, какой среднегодовой рост прибыли на 5 лет рынок уже заложил в текущий P/E."""
-    if not pe_ratio or pe_ratio <= 0 or pe_ratio > 200:
-        return None
+def _calc_reverse_dcf(
+    pe_ratio: float | None,
+    forward_pe: float | None = None,
+    discount_rate: float = 0.10,
+    terminal_g: float = 0.03,
+) -> dict | None:
+    """Вычисляет, какой среднегодовой рост прибыли на 5 лет рынок уже заложил в цену."""
+    basis = "P/E (TTM)"
+    target_pe = pe_ratio
+    if not target_pe or target_pe <= 0 or target_pe > 200:
+        if forward_pe and 0 < forward_pe <= 200:
+            target_pe = forward_pe
+            basis = "Forward P/E (прогнозная прибыль)"
+        else:
+            return None
 
     def implied_pe(g: float) -> float:
         pv = 0.0
@@ -437,7 +704,7 @@ def _calc_reverse_dcf(pe_ratio: float | None, discount_rate: float = 0.10, termi
     lo, hi = -0.15, 0.60
     for _ in range(40):
         mid = (lo + hi) / 2
-        if implied_pe(mid) < pe_ratio:
+        if implied_pe(mid) < target_pe:
             lo = mid
         else:
             hi = mid
@@ -452,23 +719,21 @@ def _calc_reverse_dcf(pe_ratio: float | None, discount_rate: float = 0.10, termi
     else:
         comment = "Рынок оценивает компанию осторожно и почти не закладывает бурный рост."
 
-    return {"implied_growth_5y_pct": implied_g_pct, "comment": comment}
-
-
-def _safe_num(val, digits=1):
-    if val is None or (isinstance(val, float) and (np.isnan(val) or np.isinf(val))):
-        return None
-    return round(float(val), digits)
+    return {
+        "implied_growth_5y_pct": implied_g_pct,
+        "comment": comment,
+        "basis": basis,
+    }
 
 
 def _score_company(m: dict, sector: str) -> dict:
     bench_pe = SECTOR_PE_BENCHMARK.get(sector, 20.0)
 
-    # 1. Оценка (Valuation)
-    val_score = 5.5
-    pe = m.get("pe")
-    if pe and pe > 0:
-        ratio = pe / bench_pe
+    # 1. Оценка (Valuation) — если нет P/E TTM, используем Forward P/E или P/FCF
+    val_score = 5.0
+    eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
+    if eff_pe and eff_pe > 0:
+        ratio = eff_pe / bench_pe
         if ratio <= 0.70:
             val_score = 9.0
         elif ratio <= 0.95:
@@ -479,6 +744,9 @@ def _score_company(m: dict, sector: str) -> dict:
             val_score = 4.0
         else:
             val_score = 2.5
+    elif m.get("p_fcf") and m["p_fcf"] > 0:
+        pf = m["p_fcf"]
+        val_score = 8.0 if pf <= 15 else 6.0 if pf <= 25 else 4.0 if pf <= 40 else 2.5
 
     # 2. Рост (Growth)
     gr_score = 5.0
@@ -499,10 +767,10 @@ def _score_company(m: dict, sector: str) -> dict:
     q_pts = []
     if m.get("roe") is not None:
         roe = m["roe"]
-        q_pts.append(9.5 if roe >= 25 else 8.0 if roe >= 15 else 6.0 if roe >= 8 else 3.5)
+        q_pts.append(9.5 if roe >= 25 else 8.0 if roe >= 15 else 6.0 if roe >= 8 else 3.0)
     if m.get("net_margin") is not None:
         nm = m["net_margin"]
-        q_pts.append(9.5 if nm >= 22 else 7.5 if nm >= 12 else 5.5 if nm >= 5 else 3.0)
+        q_pts.append(9.5 if nm >= 22 else 7.5 if nm >= 12 else 5.5 if nm >= 5 else 2.5)
     qual_score = round(float(np.mean(q_pts)), 1) if q_pts else 5.5
 
     # 4. Финансовое здоровье (Health)
@@ -524,6 +792,72 @@ def _score_company(m: dict, sector: str) -> dict:
         "total": total,
         "sector_pe_benchmark": bench_pe,
     }
+
+
+def _build_flags(m: dict, scores: dict, earnings: list, tech: dict | None) -> list[dict]:
+    """Генерирует понятные сильные стороны (green), нюансы (yellow) и красные флаги (red)."""
+    flags = []
+
+    rg = m.get("rev_growth")
+    gm = m.get("gross_margin")
+    nm = m.get("net_margin")
+    roe = m.get("roe")
+    de = m.get("debt_to_equity")
+    cr = m.get("current_ratio")
+    beta = m.get("beta")
+    bench_pe = scores.get("sector_pe_benchmark", 20.0)
+    eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
+
+    # Рост и маржа
+    if rg is not None and rg >= 20:
+        extra = f" при валовой марже {gm}%" if gm and gm >= 45 else ""
+        flags.append({"type": "green", "text": f"Сильный рост выручки (+{rg}% YoY){extra} — бизнес активно расширяется."})
+    elif rg is not None and rg < 0:
+        flags.append({"type": "red", "text": f"Выручка сокращается ({rg}% YoY) — важно проверить причины спада продаж."})
+
+    # Эффективность / ROE / Маржа
+    if roe is not None and roe >= 20 and (nm is None or nm >= 15):
+        flags.append({"type": "green", "text": f"Высокая эффективность капитала (ROE {roe}%) — признак сильного конкурентного преимущества."})
+    elif roe is not None and roe < 0:
+        flags.append({"type": "red", "text": f"Отрицательная рентабельность капитала (ROE {roe}%) — бизнес убыточен по итогам года."})
+
+    # Баланс и долг
+    if de is not None and de <= 0.45:
+        cr_txt = f" и высокий запас ликвидности ({cr}x)" if cr and cr >= 1.5 else ""
+        flags.append({"type": "green", "text": f"Крепкий баланс: низкий долг (Debt/Equity {de}x){cr_txt}."})
+    elif de is not None and de >= 2.0:
+        flags.append({"type": "red", "text": f"Высокая долговая нагрузка (Debt/Equity {de}x) — повышенный риск при высоких ставках."})
+
+    # Оценка к сектору
+    if eff_pe and eff_pe > bench_pe * 1.55:
+        flags.append({"type": "yellow", "text": f"Дорогая оценка ({eff_pe}x против ориентира сектора ~{bench_pe}x) — рынок ждёт безупречных отчётов."})
+    elif eff_pe and eff_pe <= bench_pe * 0.75:
+        flags.append({"type": "green", "text": f"Торгуется с дисконтом к сектору ({eff_pe}x против ~{bench_pe}x)."})
+
+    # Отчёты
+    if len(earnings) >= 3:
+        beats = sum(1 for e in earnings if e.get("surprise_pct") is not None and e["surprise_pct"] >= 0)
+        if beats == len(earnings):
+            flags.append({"type": "green", "text": f"Компания побила прогнозы аналитиков по прибыли в {beats} последних кварталах подряд."})
+        elif beats <= 1:
+            flags.append({"type": "red", "text": "Компания регулярно не дотягивает до прогнозов Уолл-стрит по прибыли."})
+
+    # Волатильность
+    if beta is not None and beta >= 1.6:
+        flags.append({"type": "yellow", "text": f"Высокая волатильность (Бета {beta}) — акция реагирует на рынок значительно резче индекса."})
+
+    # Теханализ
+    if tech:
+        rsi = tech.get("rsi14")
+        trend = tech.get("trend", "")
+        if "Нисходящий" in trend:
+            flags.append({"type": "red", "text": "Технически в нисходящем тренде (ниже SMA 50 и SMA 200) — риск продолжения давления на цену."})
+        elif rsi is not None and rsi >= 72:
+            flags.append({"type": "yellow", "text": f"Акция локально перекуплена (RSI {rsi}) — повышен риск краткосрочного отката."})
+        elif rsi is not None and rsi <= 30:
+            flags.append({"type": "yellow", "text": f"Акция в зоне перепроданности (RSI {rsi}) — возможен технический отскок."})
+
+    return flags[:6]
 
 
 # ---------------- Главная функция анализа ----------------
@@ -562,6 +896,7 @@ def analyze_company(raw_ticker: str) -> dict:
             "beta": loc["beta"],
         }
         scores = _score_company(metrics, loc["sector"])
+        flags = _build_flags(metrics, scores, [], None)
         return {
             "ticker": t,
             "name": loc["name"],
@@ -572,17 +907,26 @@ def analyze_company(raw_ticker: str) -> dict:
             "market_cap_b": None,
             "price": None,
             "change_pct": None,
-            "market_note": loc["desc"] + " Показаны актуальные базовые мультипликаторы отчётности KASE.",
+            "market_note": "Показаны базовые фундаментальные ориентиры по отчётности KASE.",
+            "profile": {
+                "business": loc["business"],
+                "moat": loc["moat"],
+                "risks": loc["risks"],
+            },
+            "flags": flags,
             "scores": scores,
             "metrics": metrics,
             "reverse_dcf": _calc_reverse_dcf(loc["pe"]),
             "analyst": None,
             "earnings": [],
+            "next_earnings": None,
+            "insiders": None,
+            "peers": [],
             "technicals": None,
             "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         }
 
-    # 3. Двойной листинг РК (HSBK -> HSBK.IL, KZAP -> KAP.IL и т.д.)
+    # 3. Двойной листинг РК
     override_name = None
     override_sector = None
     if t in KASE_DUAL_MAP:
@@ -591,28 +935,30 @@ def analyze_company(raw_ticker: str) -> dict:
             market_note = f"Бумага {t} (KASE) проанализирована через международный листинг {mapped_t} в USD."
         t = mapped_t
 
-    is_europe = any(t.endswith(sfx) for sfx in EXCHANGE_CURRENCY)
-    market_label = "Европа / Глобальный рынок" if is_europe else "США (NYSE / NASDAQ)"
+    is_foreign = "." in t
+    market_label = "Международный рынок" if is_foreign else "США (NYSE / NASDAQ)"
     currency = next((curr for sfx, curr in EXCHANGE_CURRENCY.items() if t.endswith(sfx)), "USD")
 
-    # 4. Скачиваем историю для теханализа и 52W (работает для США, Европы и GDR)
+    # 4. История для теханализа и 52W
     hist_df = _fetch_yf_history(t)
     tech = _calc_technicals(hist_df)
 
-    # 5. Загружаем актуальные данные: Finnhub (для США) + резерв из отчётности
-    profile = {}
+    # 5. Актуальные данные Finnhub (для США/ADR) + резерв из отчётности
+    profile_fh = {}
     quote = {}
     fh_metrics = {}
     earnings = []
     analyst = None
+    insiders = None
+    next_earnings = None
+    peers = []
 
-    if not is_europe:
+    if not is_foreign:
         quote = _finnhub_get("/quote", {"symbol": t}, ttl_sec=60) or {}
-        profile = _finnhub_get("/stock/profile2", {"symbol": t}, ttl_sec=86400) or {}
+        profile_fh = _finnhub_get("/stock/profile2", {"symbol": t}, ttl_sec=86400) or {}
         m_resp = _finnhub_get("/stock/metric", {"symbol": t, "metric": "all"}, ttl_sec=43200) or {}
         fh_metrics = m_resp.get("metric", {}) if isinstance(m_resp, dict) else {}
 
-        # Отчёты (последние 4 квартала)
         e_resp = _finnhub_get("/stock/earnings", {"symbol": t}, ttl_sec=43200)
         if isinstance(e_resp, list):
             for item in e_resp[:4]:
@@ -623,7 +969,6 @@ def analyze_company(raw_ticker: str) -> dict:
                     "surprise_pct": _safe_num(item.get("surprisePercent"), 1),
                 })
 
-        # Консенсус аналитиков
         rec_resp = _finnhub_get("/stock/recommendation", {"symbol": t}, ttl_sec=43200)
         if isinstance(rec_resp, list) and rec_resp:
             latest_rec = rec_resp[0]
@@ -634,21 +979,26 @@ def analyze_company(raw_ticker: str) -> dict:
                 "period": latest_rec.get("period"),
             }
 
-    # Если это Европа или Finnhub ключ ещё не задан — подтягиваем фундамент напрямую из фин. отчётов
-    stmt = _fetch_yf_statements_metrics(t) if (is_europe or not fh_metrics) else {}
+        insiders = _fetch_insiders(t)
+        next_earnings = _fetch_next_earnings(t)
+        peers = _fetch_peers_comparison(t)
+
+    stmt = _fetch_yf_statements_metrics(t) if (is_foreign or not fh_metrics) else {}
 
     price = _safe_num(quote.get("c"), 2) if quote.get("c") else tech.get("price")
     change_pct = _safe_num(quote.get("dp"), 2) if quote.get("dp") is not None else tech.get("change_pct")
 
     if price is None:
-        raise ValueError(f"Не удалось найти котировки для тикера «{display_ticker}». Проверьте написание (для Европы нужен суффикс, например ASML.AS или SAP.DE).")
+        raise ValueError(
+            f"Не удалось найти котировки для тикера «{display_ticker}». Проверьте написание (для Европы нужен суффикс, например ASML.AS или SAP.DE)."
+        )
 
-    currency = str(profile.get("currency") or stmt.get("currency") or currency).upper()
-    sector = override_sector or profile.get("finnhubIndustry") or "Technology"
-    name = override_name or profile.get("name") or t
+    currency = str(profile_fh.get("currency") or stmt.get("currency") or currency).upper()
+    sector = override_sector or profile_fh.get("finnhubIndustry") or "Technology"
+    name = override_name or profile_fh.get("name") or t
     mcap_b = (
-        round(float(profile["marketCapitalization"]) / 1000, 2)
-        if profile.get("marketCapitalization")
+        round(float(profile_fh["marketCapitalization"]) / 1000, 2)
+        if profile_fh.get("marketCapitalization")
         else stmt.get("market_cap_b")
     )
 
@@ -670,7 +1020,9 @@ def analyze_company(raw_ticker: str) -> dict:
     }
 
     scores = _score_company(metrics, sector)
-    rev_dcf = _calc_reverse_dcf(metrics.get("pe"))
+    rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
+    flags = _build_flags(metrics, scores, earnings, tech if tech else None)
+    curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
 
     return {
         "ticker": display_ticker,
@@ -684,28 +1036,28 @@ def analyze_company(raw_ticker: str) -> dict:
         "price": price,
         "change_pct": change_pct,
         "market_note": market_note,
+        "profile": curated_profile,
+        "flags": flags,
         "scores": scores,
         "metrics": metrics,
         "reverse_dcf": rev_dcf,
         "analyst": analyst,
         "earnings": earnings,
+        "next_earnings": next_earnings,
+        "insiders": insiders,
+        "peers": peers,
         "technicals": tech if tech else None,
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     }
 
 
 if __name__ == "__main__":
-    # Тест сразу по всем трём рынкам: США, Европа и KASE
     for test_ticker in ["NVDA", "ASML.AS", "KMGZ"]:
         print(f"\n================ {test_ticker} ================")
         try:
             res = analyze_company(test_ticker)
-            print(f"{res['name']} | Рынок: {res['market']} | Цена: {res['currency_sign']}{res['price']}")
-            print("Скоринг (1-10):", res["scores"])
-            print("Метрики:", res["metrics"])
-            if res["reverse_dcf"]:
-                print("Reverse DCF:", res["reverse_dcf"])
-            if res["technicals"]:
-                print("Теханализ:", res["technicals"]["trend"], "| RSI:", res["technicals"]["rsi14"])
+            print(f"{res['name']} | {res['market']} | {res['currency_sign']}{res['price']}")
+            print("Скоринг:", res["scores"])
+            print("Флаги:", len(res["flags"]), "| Профиль Moat:", bool(res["profile"]), "| Peers:", [p["ticker"] for p in res["peers"]])
         except Exception as e:
             print("Ошибка:", e)
