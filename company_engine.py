@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -364,13 +365,16 @@ def _cache_set(key: str, data) -> None:
         )
 
 
-# ---------------- Внешние источники данных ----------------
+# ---------------- Вспомогательные функции ----------------
 
 def _safe_num(val, digits=1):
     if val is None or (isinstance(val, float) and (np.isnan(val) or np.isinf(val))):
         return None
     try:
-        return round(float(val), digits)
+        v = float(val)
+        if math.isnan(v) or math.isinf(v):
+            return None
+        return round(v, digits)
     except Exception:
         return None
 
@@ -428,8 +432,12 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
-    """Глубокий фундамент из отчётов yfinance: 4-летняя динамика, ROIC, Кэш vs Долг, байбэки/размытие."""
-    cache_key = f"yf_deep_v2:{symbol}"
+    """
+    Глубокий фундамент из отчётности yfinance + прогнозы аналитиков:
+    4-летняя динамика, ROIC, Кэш/Долг, EV-мультипликаторы, Piotroski F-Score,
+    Altman Z-Score, Graham Number, целевые цены и прогнозы выручки/EPS.
+    """
+    cache_key = f"yf_deep_v3:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
@@ -437,11 +445,13 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
     out = {}
     try:
         tk = yf.Ticker(symbol)
+        mcap_raw = None
         try:
             fi = tk.fast_info
             if fi:
                 if fi.get("marketCap"):
-                    out["market_cap_b"] = round(float(fi["marketCap"]) / 1e9, 2)
+                    mcap_raw = float(fi["marketCap"])
+                    out["market_cap_b"] = round(mcap_raw / 1e9, 2)
                 if fi.get("currency"):
                     out["currency"] = str(fi["currency"]).upper()
         except Exception:
@@ -461,7 +471,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                         return float(v)
             return None
 
-        # 1. История выручки и чистой прибыли за 4 года (в млрд, хронологически)
+        # 1. История выручки и чистой прибыли за 4 года
         annual_history = []
         if inc is not None and not inc.empty:
             cols_count = min(4, inc.shape[1])
@@ -479,15 +489,44 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         if annual_history:
             out["annual_history"] = annual_history
 
-        # 2. Базовые метрики последнего года
+        # 2. Базовые статьи за текущий (0) и прошлый (1) год
         rev_0 = _val(inc, ["Total Revenue", "Operating Revenue"], 0)
         rev_1 = _val(inc, ["Total Revenue", "Operating Revenue"], 1)
         gross_0 = _val(inc, ["Gross Profit"], 0)
+        gross_1 = _val(inc, ["Gross Profit"], 1)
         ebit_0 = _val(inc, ["Operating Income", "EBIT"], 0)
+        ebitda_0 = _val(inc, ["EBITDA", "Normalized EBITDA"], 0)
         ni_0 = _val(inc, ["Net Income", "Net Income Common Stockholders"], 0)
+        ni_1 = _val(inc, ["Net Income", "Net Income Common Stockholders"], 1)
         tax_0 = _val(inc, ["Tax Provision"], 0)
         pretax_0 = _val(inc, ["Pretax Income"], 0)
+        int_exp_0 = _val(inc, ["Interest Expense", "Interest Expense Non Operating"], 0)
 
+        equity_0 = _val(bal, ["Stockholders Equity", "Total Equity Gross Minority Interest"], 0)
+        debt_0 = _val(bal, ["Total Debt"], 0)
+        lt_debt_0 = _val(bal, ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], 0)
+        lt_debt_1 = _val(bal, ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], 1)
+        cash_0 = _val(bal, ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"], 0)
+        curr_a_0 = _val(bal, ["Current Assets"], 0)
+        curr_l_0 = _val(bal, ["Current Liabilities"], 0)
+        curr_a_1 = _val(bal, ["Current Assets"], 1)
+        curr_l_1 = _val(bal, ["Current Liabilities"], 1)
+        assets_0 = _val(bal, ["Total Assets"], 0)
+        assets_1 = _val(bal, ["Total Assets"], 1)
+        liab_0 = _val(bal, ["Total Liabilities Net Minority Interest"], 0)
+        ret_earn_0 = _val(bal, ["Retained Earnings"], 0)
+
+        ocf_0 = _val(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], 0)
+        fcf_0 = _val(cf, ["Free Cash Flow"], 0)
+
+        sh_0 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 0) or _val(
+            bal, ["Ordinary Shares Number", "Share Issued"], 0
+        )
+        sh_1 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 1) or _val(
+            bal, ["Ordinary Shares Number", "Share Issued"], 1
+        )
+
+        # Маржинальность и рост
         if rev_0 and rev_0 > 0:
             if gross_0 is not None:
                 out["gross_margin"] = round((gross_0 / rev_0) * 100, 1)
@@ -497,29 +536,27 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 out["net_margin"] = round((ni_0 / rev_0) * 100, 1)
             if rev_1 and rev_1 > 0:
                 out["rev_growth"] = round(((rev_0 / rev_1) - 1) * 100, 1)
+            if fcf_0 is not None:
+                out["fcf_margin"] = round((fcf_0 / rev_0) * 100, 1)
 
-        # 3. Баланс: Кэш vs Долг, Ликвидность, ROE
-        equity = _val(bal, ["Stockholders Equity", "Total Equity Gross Minority Interest"], 0)
-        debt = _val(bal, ["Total Debt"], 0)
-        cash = _val(
-            bal,
-            ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
-            0,
-        )
-        curr_a = _val(bal, ["Current Assets"], 0)
-        curr_l = _val(bal, ["Current Liabilities"], 0)
-
-        if equity and equity > 0:
+        if equity_0 and equity_0 > 0:
             if ni_0 is not None:
-                out["roe"] = round((ni_0 / equity) * 100, 1)
-            if debt is not None:
-                out["debt_to_equity"] = round(debt / equity, 2)
-        if curr_a and curr_l and curr_l > 0:
-            out["current_ratio"] = round(curr_a / curr_l, 2)
+                out["roe"] = round((ni_0 / equity_0) * 100, 1)
+            if debt_0 is not None:
+                out["debt_to_equity"] = round(debt_0 / equity_0, 2)
+        if curr_a_0 and curr_l_0 and curr_l_0 > 0:
+            out["current_ratio"] = round(curr_a_0 / curr_l_0, 2)
 
-        if cash is not None or debt is not None:
-            cash_b = round(cash / 1e9, 2) if cash is not None else 0.0
-            debt_b = round(debt / 1e9, 2) if debt is not None else 0.0
+        # Interest Coverage
+        if ebit_0 is not None and int_exp_0 and abs(int_exp_0) > 0:
+            ic = ebit_0 / abs(int_exp_0)
+            if -500 <= ic <= 500:
+                out["interest_coverage"] = round(ic, 1)
+
+        # Баланс Кэш vs Долг
+        if cash_0 is not None or debt_0 is not None:
+            cash_b = round(cash_0 / 1e9, 2) if cash_0 is not None else 0.0
+            debt_b = round(debt_0 / 1e9, 2) if debt_0 is not None else 0.0
             net_cash_b = round(cash_b - debt_b, 2)
             out["balance_sheet"] = {
                 "cash_b": cash_b,
@@ -528,51 +565,156 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 "status": "Чистый кэш" if net_cash_b >= 0 else "Чистый долг",
             }
 
-        # 4. ROIC = NOPAT / Invested Capital
-        if ebit_0 is not None and equity is not None:
+        # ROIC
+        if ebit_0 is not None and equity_0 is not None:
             if pretax_0 and pretax_0 > 0 and tax_0 is not None:
                 tax_rate = float(np.clip(tax_0 / pretax_0, 0.0, 0.40))
             else:
                 tax_rate = 0.21
             nopat = ebit_0 * (1.0 - tax_rate)
-            inv_cap = equity + (debt or 0.0) - (cash or 0.0)
+            inv_cap = equity_0 + (debt_0 or 0.0) - (cash_0 or 0.0)
             if inv_cap > 0:
                 roic_val = (nopat / inv_cap) * 100
                 if -200 <= roic_val <= 300:
                     out["roic"] = round(roic_val, 1)
 
-        # 5. Свободный денежный поток (FCF) и мультипликаторы
-        fcf = _val(cf, ["Free Cash Flow"], 0)
-        if fcf is not None and rev_0 and rev_0 > 0:
-            out["fcf_margin"] = round((fcf / rev_0) * 100, 1)
-        if out.get("market_cap_b") and ni_0 and ni_0 > 0:
-            out["pe"] = round((out["market_cap_b"] * 1e9) / ni_0, 1)
-        if out.get("market_cap_b") and fcf and fcf > 0:
-            out["p_fcf"] = round((out["market_cap_b"] * 1e9) / fcf, 1)
+        # Enterprise Value и глубокие мультипликаторы
+        if mcap_raw and mcap_raw > 0:
+            ev_raw = mcap_raw + (debt_0 or 0.0) - (cash_0 or 0.0)
+            out["ev_b"] = round(ev_raw / 1e9, 2)
+            if ni_0 and ni_0 > 0:
+                out["pe"] = round(mcap_raw / ni_0, 1)
+                out["earnings_yield"] = round((ni_0 / mcap_raw) * 100, 2)
+            if fcf_0 and fcf_0 > 0:
+                out["p_fcf"] = round(mcap_raw / fcf_0, 1)
+                out["fcf_yield"] = round((fcf_0 / mcap_raw) * 100, 2)
+                if ev_raw > 0:
+                    out["ev_fcf"] = round(ev_raw / fcf_0, 1)
+            if rev_0 and rev_0 > 0:
+                out["ps"] = round(mcap_raw / rev_0, 2)
+                if ev_raw > 0:
+                    out["ev_sales"] = round(ev_raw / rev_0, 2)
+            if ebitda_0 and ebitda_0 > 0 and ev_raw > 0:
+                out["ev_ebitda"] = round(ev_raw / ebitda_0, 1)
 
-        # 6. Байбэки vs Размытие (изменение числа акций YoY)
-        sh_0 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 0) or _val(
-            bal, ["Ordinary Shares Number", "Share Issued"], 0
-        )
-        sh_1 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 1) or _val(
-            bal, ["Ordinary Shares Number", "Share Issued"], 1
-        )
+        # Байбэки vs Размытие
         if sh_0 and sh_1 and sh_1 > 0:
             sh_chg = round(((sh_0 / sh_1) - 1) * 100, 2)
             if sh_chg <= -0.5:
-                sh_tag = "Байбэки (выкуп акций)"
-                sh_tone = "good"
+                sh_tag, sh_tone = "Байбэки (выкуп акций)", "good"
             elif sh_chg >= 1.5:
-                sh_tag = "Размытие доли (допэмиссия)"
-                sh_tone = "bad"
+                sh_tag, sh_tone = "Размытие доли (допэмиссия)", "bad"
             else:
-                sh_tag = "Стабильное число акций"
-                sh_tone = "mid"
-            out["share_change"] = {
-                "yoy_pct": sh_chg,
-                "tag": sh_tag,
-                "tone": sh_tone,
-            }
+                sh_tag, sh_tone = "Стабильное число акций", "mid"
+            out["share_change"] = {"yoy_pct": sh_chg, "tag": sh_tag, "tone": sh_tone}
+
+        # Число Грэма (Graham Number) = sqrt(22.5 * EPS * BVPS)
+        if ni_0 and ni_0 > 0 and equity_0 and equity_0 > 0 and sh_0 and sh_0 > 0:
+            eps_val = ni_0 / sh_0
+            bvps_val = equity_0 / sh_0
+            graham = math.sqrt(22.5 * eps_val * bvps_val)
+            out["graham_number"] = round(graham, 2)
+
+        # Piotroski F-Score (0–9)
+        f_checks = []
+        if ni_0 is not None:
+            f_checks.append(1 if ni_0 > 0 else 0)
+        if ocf_0 is not None:
+            f_checks.append(1 if ocf_0 > 0 else 0)
+        if ni_0 is not None and ni_1 is not None and assets_0 and assets_1 and assets_0 > 0 and assets_1 > 0:
+            f_checks.append(1 if (ni_0 / assets_0) > (ni_1 / assets_1) else 0)
+        if ocf_0 is not None and ni_0 is not None:
+            f_checks.append(1 if ocf_0 > ni_0 else 0)
+        if lt_debt_0 is not None and lt_debt_1 is not None and assets_0 and assets_1 and assets_0 > 0 and assets_1 > 0:
+            f_checks.append(1 if (lt_debt_0 / assets_0) <= (lt_debt_1 / assets_1) else 0)
+        if curr_a_0 and curr_l_0 and curr_a_1 and curr_l_1 and curr_l_0 > 0 and curr_l_1 > 0:
+            f_checks.append(1 if (curr_a_0 / curr_l_0) > (curr_a_1 / curr_l_1) else 0)
+        if sh_0 and sh_1:
+            f_checks.append(1 if sh_0 <= sh_1 * 1.005 else 0)
+        if gross_0 is not None and gross_1 is not None and rev_0 and rev_1 and rev_0 > 0 and rev_1 > 0:
+            f_checks.append(1 if (gross_0 / rev_0) > (gross_1 / rev_1) else 0)
+        if rev_0 and rev_1 and assets_0 and assets_1 and assets_0 > 0 and assets_1 > 0:
+            f_checks.append(1 if (rev_0 / assets_0) > (rev_1 / assets_1) else 0)
+
+        if len(f_checks) >= 6:
+            f_score = int(sum(f_checks))
+            f_max = len(f_checks)
+            ratio_f = f_score / f_max
+            f_zone = "Сильное здоровье" if ratio_f >= 0.72 else ("Средний уровень" if ratio_f >= 0.45 else "Слабый профиль")
+            f_tone = "good" if ratio_f >= 0.72 else ("mid" if ratio_f >= 0.45 else "bad")
+            out["piotroski"] = {"score": f_score, "max": f_max, "zone": f_zone, "tone": f_tone}
+
+        # Altman Z-Score (сохраняем сырое значение, для банков отфильтруем позже)
+        if (
+            assets_0 and assets_0 > 0
+            and liab_0 and liab_0 > 0
+            and mcap_raw and mcap_raw > 0
+            and curr_a_0 is not None and curr_l_0 is not None
+            and ret_earn_0 is not None and ebit_0 is not None and rev_0 is not None
+        ):
+            wc = curr_a_0 - curr_l_0
+            z = (
+                1.2 * (wc / assets_0)
+                + 1.4 * (ret_earn_0 / assets_0)
+                + 3.3 * (ebit_0 / assets_0)
+                + 0.6 * (mcap_raw / liab_0)
+                + 1.0 * (rev_0 / assets_0)
+            )
+            if -20 <= z <= 100:
+                z_r = round(z, 2)
+                z_zone = "Безопасная зона" if z_r >= 2.99 else ("Серая зона" if z_r >= 1.81 else "Зона риска")
+                z_tone = "good" if z_r >= 2.99 else ("mid" if z_r >= 1.81 else "bad")
+                out["altman_z"] = {"score": z_r, "zone": z_zone, "tone": z_tone}
+
+        # 3. Целевые цены аналитиков (Low / Mean / Median / High)
+        try:
+            apt = tk.analyst_price_targets
+            if isinstance(apt, dict) and apt.get("mean"):
+                out["price_targets"] = {
+                    "low": _safe_num(apt.get("low"), 2),
+                    "mean": _safe_num(apt.get("mean"), 2),
+                    "median": _safe_num(apt.get("median"), 2),
+                    "high": _safe_num(apt.get("high"), 2),
+                }
+        except Exception:
+            pass
+
+        # 4. Финансовый прогноз аналитиков (Выручка и EPS: текущий и следующий год)
+        forecast_fin = {}
+        try:
+            rev_est = tk.revenue_estimate
+            if rev_est is not None and not rev_est.empty:
+                for key_row, out_key in [("0y", "rev_curr_y"), ("+1y", "rev_next_y")]:
+                    if key_row in rev_est.index:
+                        row = rev_est.loc[key_row]
+                        avg_v = _safe_num(row.get("avg"), 0)
+                        gr_v = _safe_num(row.get("growth"), 4)
+                        if avg_v:
+                            forecast_fin[out_key] = {
+                                "avg_b": round(avg_v / 1e9, 2),
+                                "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
+                            }
+        except Exception:
+            pass
+
+        try:
+            eps_est = tk.earnings_estimate
+            if eps_est is not None and not eps_est.empty:
+                for key_row, out_key in [("0y", "eps_curr_y"), ("+1y", "eps_next_y")]:
+                    if key_row in eps_est.index:
+                        row = eps_est.loc[key_row]
+                        avg_v = _safe_num(row.get("avg"), 2)
+                        gr_v = _safe_num(row.get("growth"), 4)
+                        if avg_v is not None:
+                            forecast_fin[out_key] = {
+                                "avg": avg_v,
+                                "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
+                            }
+        except Exception:
+            pass
+
+        if forecast_fin:
+            out["financial_forecast"] = forecast_fin
     except Exception:
         pass
 
@@ -599,14 +741,11 @@ def _fetch_insiders(symbol: str) -> dict | None:
     avg_mspr = round(float(np.mean(mspr_vals)), 1) if mspr_vals else 0.0
 
     if avg_mspr >= 15 or net_change > 50000:
-        verdict = "Преобладают покупки инсайдеров"
-        tone = "good"
+        verdict, tone = "Преобладают покупки инсайдеров", "good"
     elif avg_mspr <= -20 or net_change < -50000:
-        verdict = "Преобладают продажи инсайдеров"
-        tone = "warn"
+        verdict, tone = "Преобладают продажи инсайдеров", "warn"
     else:
-        verdict = "Смешанная / нейтральная активность"
-        tone = "mid"
+        verdict, tone = "Смешанная / нейтральная активность", "mid"
 
     return {
         "verdict": verdict,
@@ -673,7 +812,7 @@ def _fetch_peers_comparison(symbol: str) -> list[dict]:
     return out
 
 
-# ---------------- Математика: Теханализ + График цены, Reverse DCF, Скоринг, Флаги ----------------
+# ---------------- Математика: Теханализ, Reverse DCF, Скоринг, Флаги ----------------
 
 def _calc_technicals(df: pd.DataFrame) -> dict:
     if df is None or len(df) < 30:
@@ -729,7 +868,6 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
 
     macd_tag = "Бычий импульс" if macd_val > sig_val else "Медвежий импульс"
 
-    # Данные для графика цены за 1 год (~85 точек, чтобы быстро рендерилось на смартфоне)
     chart_df = pd.DataFrame({
         "price": close,
         "sma50": sma50_s,
@@ -748,6 +886,18 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
         "sma200": [round(float(v), 2) if pd.notna(v) else None for v in sampled["sma200"]],
     }
 
+    # Короткая история за 6 мес (~24 точки) для графика-веера прогноза
+    tail_6m = close.tail(126)
+    step_6m = max(1, len(tail_6m) // 24)
+    s6 = tail_6m.iloc[::step_6m]
+    if s6.index[-1] != tail_6m.index[-1]:
+        s6 = pd.concat([s6, tail_6m.iloc[[-1]]])
+
+    short_6m = {
+        "dates": [idx.strftime("%b %y") for idx in s6.index],
+        "prices": [round(float(v), 2) for v in s6.values],
+    }
+
     return {
         "price": round(price, 2),
         "change_pct": round(chg_pct, 2),
@@ -761,6 +911,7 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
         "trend": trend,
         "macd_tag": macd_tag,
         "price_chart": price_chart,
+        "short_6m": short_6m,
     }
 
 
@@ -971,6 +1122,14 @@ def analyze_company(raw_ticker: str) -> dict:
             "forward_pe": None,
             "pb": loc["pb"],
             "p_fcf": None,
+            "ps": None,
+            "peg": None,
+            "ev_b": None,
+            "ev_ebitda": None,
+            "ev_sales": None,
+            "ev_fcf": None,
+            "earnings_yield": round(100 / loc["pe"], 2) if loc["pe"] else None,
+            "fcf_yield": None,
             "roe": loc["roe"],
             "roic": None,
             "gross_margin": loc["gross_margin"],
@@ -980,6 +1139,7 @@ def analyze_company(raw_ticker: str) -> dict:
             "rev_growth": loc["rev_growth"],
             "debt_to_equity": loc["debt_to_equity"],
             "current_ratio": None,
+            "interest_coverage": None,
             "div_yield": loc["div_yield"],
             "beta": loc["beta"],
         }
@@ -1003,12 +1163,16 @@ def analyze_company(raw_ticker: str) -> dict:
             },
             "flags": flags,
             "scores": scores,
+            "health_scores": {},
+            "fair_value": None,
             "metrics": metrics,
             "annual_history": [],
             "balance_sheet": None,
             "share_change": None,
             "reverse_dcf": _calc_reverse_dcf(loc["pe"]),
             "analyst": None,
+            "price_targets": None,
+            "financial_forecast": None,
             "earnings": [],
             "next_earnings": None,
             "insiders": None,
@@ -1029,11 +1193,8 @@ def analyze_company(raw_ticker: str) -> dict:
     market_label = "Международный рынок" if is_foreign else "США (NYSE / NASDAQ)"
     currency = next((curr for sfx, curr in EXCHANGE_CURRENCY.items() if t.endswith(sfx)), "USD")
 
-    # История для теханализа, 52W и графика цены за год
     hist_df = _fetch_yf_history(t)
     tech = _calc_technicals(hist_df)
-
-    # Глубокий фундамент из отчётности (4-летняя динамика, ROIC, Кэш/Долг, байбэки)
     deep = _fetch_yf_deep_financials(t)
 
     profile_fh = {}
@@ -1064,10 +1225,26 @@ def analyze_company(raw_ticker: str) -> dict:
         rec_resp = _finnhub_get("/stock/recommendation", {"symbol": t}, ttl_sec=43200)
         if isinstance(rec_resp, list) and rec_resp:
             latest_rec = rec_resp[0]
+            sb = int(latest_rec.get("strongBuy", 0))
+            b = int(latest_rec.get("buy", 0))
+            h = int(latest_rec.get("hold", 0))
+            s = int(latest_rec.get("sell", 0))
+            ss = int(latest_rec.get("strongSell", 0))
+            tot_r = sb + b + h + s + ss
+            rating_lbl = "Нейтрально"
+            if tot_r > 0:
+                score_r = (sb * 5 + b * 4 + h * 3 + s * 2 + ss * 1) / tot_r
+                rating_lbl = (
+                    "Strong Buy" if score_r >= 4.3
+                    else "Buy" if score_r >= 3.6
+                    else "Hold" if score_r >= 2.6
+                    else "Sell"
+                )
             analyst = {
-                "buy": int(latest_rec.get("strongBuy", 0)) + int(latest_rec.get("buy", 0)),
-                "hold": int(latest_rec.get("hold", 0)),
-                "sell": int(latest_rec.get("sell", 0)) + int(latest_rec.get("strongSell", 0)),
+                "buy": sb + b,
+                "hold": h,
+                "sell": s + ss,
+                "rating": rating_lbl,
                 "period": latest_rec.get("period"),
             }
 
@@ -1092,11 +1269,35 @@ def analyze_company(raw_ticker: str) -> dict:
         else deep.get("market_cap_b")
     )
 
+    pe_val = _safe_num(fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM") or deep.get("pe"), 1)
+    fpe_val = _safe_num(fh_metrics.get("forwardPE"), 1)
+    pfcf_val = _safe_num(fh_metrics.get("pfcfShareTTM") or deep.get("p_fcf"), 1)
+    eps_gr_5y = _safe_num(fh_metrics.get("epsGrowth5Y") or fh_metrics.get("epsGrowthTTMYoy"), 1)
+
+    # PEG Ratio: берём из Finnhub или считаем Forward P/E / прогнозный рост EPS
+    peg_val = _safe_num(fh_metrics.get("pegTTM"), 2)
+    fin_fc = deep.get("financial_forecast") or {}
+    if peg_val is None and fpe_val and fpe_val > 0:
+        fc_eps_g = (fin_fc.get("eps_next_y") or {}).get("growth_pct") or eps_gr_5y
+        if fc_eps_g and fc_eps_g > 2:
+            peg_val = round(fpe_val / fc_eps_g, 2)
+
+    earn_yield = deep.get("earnings_yield") or (round(100 / pe_val, 2) if pe_val and pe_val > 0 else None)
+    fcf_yield = deep.get("fcf_yield") or (round(100 / pfcf_val, 2) if pfcf_val and pfcf_val > 0 else None)
+
     metrics = {
-        "pe": _safe_num(fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM") or deep.get("pe"), 1),
-        "forward_pe": _safe_num(fh_metrics.get("forwardPE"), 1),
+        "pe": pe_val,
+        "forward_pe": fpe_val,
         "pb": _safe_num(fh_metrics.get("pbAnnual") or fh_metrics.get("pbQuarterly"), 2),
-        "p_fcf": _safe_num(fh_metrics.get("pfcfShareTTM") or deep.get("p_fcf"), 1),
+        "p_fcf": pfcf_val,
+        "ps": _safe_num(fh_metrics.get("psTTM") or deep.get("ps"), 2),
+        "peg": peg_val,
+        "ev_b": deep.get("ev_b"),
+        "ev_ebitda": _safe_num(fh_metrics.get("enterpriseValue/ebitdaTTM") or deep.get("ev_ebitda"), 1),
+        "ev_sales": deep.get("ev_sales"),
+        "ev_fcf": deep.get("ev_fcf"),
+        "earnings_yield": earn_yield,
+        "fcf_yield": fcf_yield,
         "roe": _safe_num(fh_metrics.get("roeTTM") or deep.get("roe"), 1),
         "roic": _safe_num(deep.get("roic") or fh_metrics.get("roiTTM"), 1),
         "gross_margin": _safe_num(fh_metrics.get("grossMarginTTM") or deep.get("gross_margin"), 1),
@@ -1106,9 +1307,42 @@ def analyze_company(raw_ticker: str) -> dict:
         "rev_growth": _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or deep.get("rev_growth"), 1),
         "debt_to_equity": _safe_num(fh_metrics.get("totalDebt/totalEquityQuarterly") or deep.get("debt_to_equity"), 2),
         "current_ratio": _safe_num(fh_metrics.get("currentRatioQuarterly") or deep.get("current_ratio"), 2),
+        "interest_coverage": deep.get("interest_coverage"),
         "div_yield": _safe_num(fh_metrics.get("dividendYieldIndicatedAnnual"), 2),
         "beta": _safe_num(fh_metrics.get("beta"), 2),
     }
+
+    # Профессиональные скоринги надёжности (Altman Z скрываем для банков и финансов)
+    is_financial = any(k in sector.lower() for k in ("bank", "financ", "insur"))
+    health_scores = {}
+    if deep.get("piotroski"):
+        health_scores["piotroski"] = deep["piotroski"]
+    if deep.get("altman_z") and not is_financial:
+        health_scores["altman_z"] = deep["altman_z"]
+    if metrics.get("interest_coverage") is not None and not is_financial:
+        health_scores["interest_coverage"] = metrics["interest_coverage"]
+
+    # Справедливая цена (Число Грэма)
+    fair_value = None
+    if deep.get("graham_number") and price > 0:
+        gn = deep["graham_number"]
+        upside = round(((gn / price) - 1) * 100, 1)
+        fair_value = {
+            "graham_number": gn,
+            "graham_upside_pct": upside,
+        }
+
+    # Целевые цены аналитиков + % потенциала к текущей цене
+    pt = deep.get("price_targets")
+    if pt and pt.get("mean") and price > 0:
+        pt = {
+            **pt,
+            "upside_mean_pct": round(((pt["mean"] / price) - 1) * 100, 1),
+            "upside_low_pct": round(((pt["low"] / price) - 1) * 100, 1) if pt.get("low") else None,
+            "upside_high_pct": round(((pt["high"] / price) - 1) * 100, 1) if pt.get("high") else None,
+        }
+    else:
+        pt = None
 
     bal_sheet = deep.get("balance_sheet")
     share_chg = deep.get("share_change")
@@ -1132,12 +1366,16 @@ def analyze_company(raw_ticker: str) -> dict:
         "profile": curated_profile,
         "flags": flags,
         "scores": scores,
+        "health_scores": health_scores,
+        "fair_value": fair_value,
         "metrics": metrics,
         "annual_history": deep.get("annual_history", []),
         "balance_sheet": bal_sheet,
         "share_change": share_chg,
         "reverse_dcf": rev_dcf,
         "analyst": analyst,
+        "price_targets": pt,
+        "financial_forecast": fin_fc if fin_fc else None,
         "earnings": earnings,
         "next_earnings": next_earnings,
         "insiders": insiders,
@@ -1148,8 +1386,8 @@ def analyze_company(raw_ticker: str) -> dict:
 
 
 if __name__ == "__main__":
-    for test_ticker in ["NVDA", "ASML.AS"]:
-        print(f"\n================ {test_ticker} ================")
-        res = analyze_company(test_ticker)
-        print("ROIC:", res["metrics"]["roic"], "| Кэш/Долг:", res["balance_sheet"], "| Акции:", res["share_change"])
-        print("4 года:", res["annual_history"])
+    res = analyze_company("NVDA")
+    print("Health:", res["health_scores"])
+    print("Fair Value:", res["fair_value"])
+    print("Targets:", res["price_targets"])
+    print("Forecast:", res["financial_forecast"])
