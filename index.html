@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Рентген компании — От тенге к миллионам</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #07090b;
@@ -200,7 +201,6 @@
       padding: 4px 10px; border-radius: 99px;
     }
 
-    /* Вкладки */
     .tabs-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -240,7 +240,6 @@
       color: var(--text); margin-bottom: 12px;
     }
 
-    /* О бизнесе и Moat */
     .moat-item {
       padding: 10px 12px;
       background: var(--input);
@@ -254,17 +253,13 @@
     .moat-item.m-risk { border-left-color: var(--amber); }
     .moat-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
 
-    /* Флаги */
     .flag-row {
       display: flex; align-items: flex-start; gap: 9px;
       padding: 8px 0; border-bottom: 1px solid var(--border);
       font-size: 13px;
     }
     .flag-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .flag-dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      margin-top: 6px; flex-shrink: 0;
-    }
+    .flag-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
     .flag-dot.green { background: var(--green); }
     .flag-dot.yellow { background: var(--amber); }
     .flag-dot.red { background: var(--red); }
@@ -300,6 +295,17 @@
     .stat-k { color: var(--muted); }
     .stat-v { font-weight: 700; text-align: right; white-space: nowrap; }
 
+    /* Графики и Кэш vs Долг */
+    .chart-box { position: relative; height: 200px; width: 100%; }
+    .chart-box-tall { position: relative; height: 215px; width: 100%; margin-bottom: 12px; }
+
+    .cd-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    .cd-row { margin-bottom: 9px; }
+    .cd-row:last-child { margin-bottom: 0; }
+    .cd-lbl { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+    .cd-track { height: 9px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+    .cd-fill { height: 100%; border-radius: 99px; }
+
     .analyst-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: 8px 0 10px; background: var(--surface-2); }
     .ab-buy { background: var(--green); }
     .ab-hold { background: var(--amber); }
@@ -316,7 +322,6 @@
     .pill.bad { background: rgba(239, 68, 68, 0.16); color: var(--red); }
     .pill.mid { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
 
-    /* Таблица конкурентов (Peers) */
     .peer-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .peer-table th {
       text-align: right; color: var(--muted); font-weight: 600; font-size: 11px;
@@ -358,7 +363,6 @@
     }
     .disclaimer-box strong { color: var(--text); }
 
-    /* Шторка справочника */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
       display: none; align-items: flex-end; justify-content: center;
@@ -473,7 +477,6 @@
 
       <div id="marketNote" class="note-box" style="display:none;"></div>
 
-      <!-- Панель 4 вкладок -->
       <div class="tabs-bar">
         <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">Обзор</button>
         <button class="tab-btn" data-tab="valuation" onclick="switchTab('valuation')">Оценка</button>
@@ -574,17 +577,39 @@
 
       <!-- ВКЛАДКА 3: ФИНАНСЫ -->
       <div id="tab-finance" class="tab-pane">
+        <div id="finChartWrap" style="display:none;">
+          <div class="section-head">
+            <div class="section-label">Выручка и Чистая прибыль (4 года, млрд)</div>
+          </div>
+          <div class="card">
+            <div class="chart-box">
+              <canvas id="finChartCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="cashDebtWrap" style="display:none;">
+          <div class="section-head">
+            <div class="section-label">Кэш против Долга <button class="help-dot" onclick="openGuide('cash_debt')">?</button></div>
+          </div>
+          <div id="cashDebtBlock" class="card"></div>
+        </div>
+
         <div class="section-head">
           <div class="section-label">Эффективность и финансовое здоровье</div>
         </div>
         <div class="card">
           <div class="stat-row">
-            <span class="stat-k">Рост выручки (YoY) <button class="help-dot" onclick="openGuide('growth')">?</button></span>
-            <span id="mRevGrowth" class="stat-v">—</span>
+            <span class="stat-k">Отдача на капитал (ROIC) <button class="help-dot" onclick="openGuide('roic')">?</button></span>
+            <span id="mRoic" class="stat-v c-cyan">—</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Рентабельность капитала (ROE) <button class="help-dot" onclick="openGuide('roe')">?</button></span>
             <span id="mRoe" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Рост выручки (YoY) <button class="help-dot" onclick="openGuide('growth')">?</button></span>
+            <span id="mRevGrowth" class="stat-v">—</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Валовая маржа (Gross) <button class="help-dot" onclick="openGuide('margins')">?</button></span>
@@ -599,12 +624,20 @@
             <span id="mNet" class="stat-v">—</span>
           </div>
           <div class="stat-row">
+            <span class="stat-k">Маржа своб. потока (FCF Margin)</span>
+            <span id="mFcfMargin" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
             <span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span>
             <span id="mDebt" class="stat-v">—</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span>
             <span id="mCr" class="stat-v">—</span>
+          </div>
+          <div id="shareRow" class="stat-row" style="display:none;">
+            <span class="stat-k">Байбэки / Размытие (YoY) <button class="help-dot" onclick="openGuide('buybacks')">?</button></span>
+            <span id="mShares" class="stat-v">—</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Дивидендная доходность</span>
@@ -642,9 +675,12 @@
 
         <div id="techWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Мини-блок: Технический срез <button class="help-dot" onclick="openGuide('tech')">?</button></div>
+            <div class="section-label">График за 1 год и технический срез <button class="help-dot" onclick="openGuide('tech')">?</button></div>
           </div>
           <div class="card">
+            <div id="priceChartWrap" class="chart-box-tall" style="display:none;">
+              <canvas id="priceChartCanvas"></canvas>
+            </div>
             <div class="tech-mini-grid">
               <div class="tech-cell">
                 <div class="tc-k">Тренд (SMA 50 / 200)</div>
@@ -678,7 +714,7 @@
     </div>
   </div>
 
-  <!-- Справочник (Bottom Sheet) -->
+  <!-- Справочник -->
   <div id="guideModal" class="modal-backdrop" onclick="if(event.target===this) closeGuide()">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -700,8 +736,26 @@
       {
         id: "scores",
         title: "Скоринг по 4 столпам (1–10)",
-        text: "Быстрая сводка по 4 осям: Оценка (к ориентиру своего сектора), Рост выручки, Качество бизнеса (маржа и ROE) и Финансовое здоровье (долги и ликвидность).",
+        text: "Быстрая сводка по 4 осям: Оценка (к ориентиру своего сектора), Рост выручки, Качество бизнеса (ROIC, ROE, маржа) и Финансовое здоровье (долги и ликвидность).",
         ex: "Ориентир: 7.5+ — сильный сбалансированный профиль; 5.0–7.4 — нормальный уровень с нюансами; ниже 5.0 — есть явные слабые места."
+      },
+      {
+        id: "roic",
+        title: "ROIC (Отдача на инвестированный капитал)",
+        text: "Главный индикатор качества бизнеса для долгосрочного инвестора: показывает, сколько процентов чистой операционной прибыли компания зарабатывает на весь вложенный в бизнес капитал (и свой, и заёмный).",
+        ex: "Ориентир: стабильный ROIC выше 15% — признак выдающегося бизнеса («компаундера»). Ниже 8% — капитал работает слабо."
+      },
+      {
+        id: "cash_debt",
+        title: "Кэш против Долга (Чистый кэш / Чистый долг)",
+        text: "Сравнение денежной подушки на счетах компании с её общим долгом.",
+        ex: "Если Кэш > Долга («Чистый кэш»), компания способна погасить все долги за один день — ей не страшны высокие ставки и кризисы."
+      },
+      {
+        id: "buybacks",
+        title: "Байбэки vs Размытие (Изменение числа акций)",
+        text: "Показывает, сокращает компания количество своих акций на рынке (выкупая их — байбэк) или печатает новые (допэмиссия / щедрые опционы менеджменту).",
+        ex: "Минус по числу акций (например, -2.5% в год) — плюс для вас, ваша доля в прибыли растёт. Рост числа акций на +3% и выше — размытие вашей доли."
       },
       {
         id: "pe",
@@ -743,7 +797,7 @@
         id: "roe",
         title: "ROE (Рентабельность собственного капитала)",
         text: "Сколько процентов чистой прибыли компания зарабатывает на каждый доллар капитала акционеров.",
-        ex: "Ориентир: 15%+ говорит о высокой эффективности бизнеса и сильном конкурентном преимуществе."
+        ex: "Ориентир: 15%+ говорит о высокой эффективности (но важно смотреть вместе с долгом и ROIC)."
       },
       {
         id: "margins",
@@ -773,15 +827,19 @@
         id: "insiders",
         title: "Сделки инсайдеров (MSPR)",
         text: "Сводка покупок и продаж акций руководством и директорами компании за последние 6 месяцев.",
-        ex: "Важно: топ-менеджеры часто продают акции по плановому графику (налоги, опционы), а вот крупные покупки инсайдеров на свои деньги — сильный позитивный сигнал."
+        ex: "Топ-менеджеры часто продают акции по плановому графику, а вот крупные покупки инсайдеров на свои деньги — сильный позитивный сигнал."
       },
       {
         id: "tech",
-        title: "Мини-блок: Теханализ (SMA, RSI, MACD)",
+        title: "График за год и теханализ (SMA, RSI, MACD)",
         text: "Краткий срез настроения рынка: SMA 50/200 показывают общий тренд; RSI(14) — перегрета акция (>70) или перепродана (<30); MACD — краткосрочный импульс.",
         ex: "Помогает не покупать сильный бизнес на локальном пике эйфории."
       }
     ];
+
+    let finChartInstance = null;
+    let priceChartInstance = null;
+    let lastCompanyData = null;
 
     function esc(s) {
       const d = document.createElement("div");
@@ -796,6 +854,8 @@
       document.querySelectorAll(".tab-pane").forEach(p => {
         p.classList.toggle("active", p.id === "tab-" + tabId);
       });
+      if (tabId === "finance" && finChartInstance) setTimeout(() => finChartInstance.resize(), 30);
+      if (tabId === "market" && priceChartInstance) setTimeout(() => priceChartInstance.resize(), 30);
     }
 
     function openGuide(focusId) {
@@ -842,6 +902,10 @@
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
       themeBtn.textContent = isLight ? "🌙" : "☀️";
+      if (lastCompanyData) {
+        renderFinChart(lastCompanyData);
+        renderPriceChart(lastCompanyData);
+      }
     }
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = window.Telegram.WebApp;
@@ -874,7 +938,120 @@
       return "var(--red)";
     }
 
+    function chartThemeColors() {
+      const isLight = document.body.classList.contains("light");
+      return {
+        tick: isLight ? "#475569" : "#94a3b8",
+        grid: isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.07)",
+        legend: isLight ? "#0f172a" : "#e2e8f0",
+      };
+    }
+
+    function renderFinChart(d) {
+      const wrap = document.getElementById("finChartWrap");
+      if (finChartInstance) { finChartInstance.destroy(); finChartInstance = null; }
+      if (!d.annual_history || !d.annual_history.length || typeof Chart === "undefined") {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      const c = chartThemeColors();
+      const ctx = document.getElementById("finChartCanvas").getContext("2d");
+      finChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: d.annual_history.map(x => x.year),
+          datasets: [
+            {
+              label: "Выручка",
+              data: d.annual_history.map(x => x.revenue_b),
+              backgroundColor: "rgba(56, 189, 248, 0.82)",
+              borderRadius: 6,
+            },
+            {
+              label: "Чист. прибыль",
+              data: d.annual_history.map(x => x.net_income_b),
+              backgroundColor: "rgba(20, 184, 166, 0.85)",
+              borderRadius: 6,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: c.legend, boxWidth: 11, font: { size: 11 } } },
+          },
+          scales: {
+            x: { ticks: { color: c.tick, font: { size: 11 } }, grid: { display: false } },
+            y: { ticks: { color: c.tick, font: { size: 11 } }, grid: { color: c.grid } }
+          }
+        }
+      });
+    }
+
+    function renderPriceChart(d) {
+      const wrap = document.getElementById("priceChartWrap");
+      if (priceChartInstance) { priceChartInstance.destroy(); priceChartInstance = null; }
+      const pc = d.technicals && d.technicals.price_chart;
+      if (!pc || !pc.dates || !pc.dates.length || typeof Chart === "undefined") {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      const c = chartThemeColors();
+      const ctx = document.getElementById("priceChartCanvas").getContext("2d");
+      priceChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: pc.dates,
+          datasets: [
+            {
+              label: "Цена",
+              data: pc.prices,
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56, 189, 248, 0.12)",
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.18,
+            },
+            {
+              label: "SMA 50",
+              data: pc.sma50,
+              borderColor: "#f59e0b",
+              borderWidth: 1.5,
+              borderDash: [4, 3],
+              pointRadius: 0,
+              fill: false,
+            },
+            {
+              label: "SMA 200",
+              data: pc.sma200,
+              borderColor: "#ef4444",
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { labels: { color: c.legend, boxWidth: 11, font: { size: 11 } } },
+          },
+          scales: {
+            x: { ticks: { color: c.tick, maxTicksLimit: 5, font: { size: 10.5 } }, grid: { display: false } },
+            y: { ticks: { color: c.tick, font: { size: 10.5 } }, grid: { color: c.grid } }
+          }
+        }
+      });
+    }
+
     function renderCompany(d) {
+      lastCompanyData = d;
       const sign = d.currency_sign || "$";
       document.getElementById("cName").textContent = `${d.name} (${d.ticker})`;
       const mcapTxt = d.market_cap_b ? ` · Кап-ция: ${sign}${d.market_cap_b} млрд` : "";
@@ -897,7 +1074,6 @@
         priceRow.style.display = "none";
       }
 
-      // Дата следующего отчёта
       const nePill = document.getElementById("nextEarnPill");
       if (d.next_earnings && d.next_earnings.date) {
         const dl = d.next_earnings.days_left;
@@ -926,7 +1102,6 @@
         noteEl.style.display = "none";
       }
 
-      // Профиль: О бизнесе и Moat
       const profWrap = document.getElementById("profileWrap");
       if (d.profile) {
         profWrap.style.display = "block";
@@ -937,7 +1112,6 @@
         profWrap.style.display = "none";
       }
 
-      // Флаги
       const flagsWrap = document.getElementById("flagsWrap");
       if (d.flags && d.flags.length) {
         flagsWrap.style.display = "block";
@@ -951,14 +1125,13 @@
         flagsWrap.style.display = "none";
       }
 
-      // Скоринг
       const sc = d.scores;
       document.getElementById("scoreTotal").textContent = `${sc.total} / 10`;
       document.getElementById("scoreSummary").textContent = `Ориентир P/E для «${d.sector}»: ~${sc.sector_pe_benchmark}x`;
       const pillars = [
         ["Оценка (дёшево / дорого)", sc.valuation],
         ["Темпы роста", sc.growth],
-        ["Качество бизнеса (маржа, ROE)", sc.quality],
+        ["Качество бизнеса (ROIC, маржа)", sc.quality],
         ["Финансовое здоровье", sc.health],
       ];
       document.getElementById("scoreBars").innerHTML = pillars.map(([lbl, val]) => `
@@ -973,7 +1146,6 @@
         </div>
       `).join("");
 
-      // Вкладка Оценка
       const m = d.metrics;
       document.getElementById("mPe").textContent = fmt(m.pe, "x");
       document.getElementById("mPeBench").textContent = `Сектор: ~${sc.sector_pe_benchmark}x`;
@@ -1017,18 +1189,61 @@
         analystWrap.style.display = "none";
       }
 
-      // Вкладка Финансы
-      document.getElementById("mRevGrowth").textContent = m.rev_growth !== null ? `${m.rev_growth > 0 ? "+" : ""}${m.rev_growth}%` : "—";
+      // Вкладка Финансы: график за 4 года + Кэш vs Долг + метрики
+      renderFinChart(d);
+
+      const cdWrap = document.getElementById("cashDebtWrap");
+      if (d.balance_sheet && (d.balance_sheet.cash_b > 0 || d.balance_sheet.debt_b > 0)) {
+        const bs = d.balance_sheet;
+        const maxVal = Math.max(bs.cash_b, bs.debt_b, 0.01);
+        const cashPct = Math.round((bs.cash_b / maxVal) * 100);
+        const debtPct = Math.round((bs.debt_b / maxVal) * 100);
+        const isNetCash = bs.net_cash_b >= 0;
+        const netTxt = `${isNetCash ? "+" : ""}${bs.net_cash_b} млрд`;
+        cdWrap.style.display = "block";
+        document.getElementById("cashDebtBlock").innerHTML = `
+          <div class="cd-head">
+            <strong style="font-size:13.5px;">${esc(bs.status)}: ${esc(sign)}${esc(netTxt)}</strong>
+            <span class="pill ${isNetCash ? "good" : "mid"}">${isNetCash ? "Запас прочности" : "Есть чистый долг"}</span>
+          </div>
+          <div class="cd-row">
+            <div class="cd-lbl"><span class="stat-k">Кэш и краткоср. вложения</span><span class="stat-v c-green">${esc(sign)}${bs.cash_b} млрд</span></div>
+            <div class="cd-track"><div class="cd-fill" style="width:${cashPct}%;background:var(--green);"></div></div>
+          </div>
+          <div class="cd-row">
+            <div class="cd-lbl"><span class="stat-k">Общий долг</span><span class="stat-v c-amber">${esc(sign)}${bs.debt_b} млрд</span></div>
+            <div class="cd-track"><div class="cd-fill" style="width:${debtPct}%;background:var(--amber);"></div></div>
+          </div>
+        `;
+      } else {
+        cdWrap.style.display = "none";
+      }
+
+      document.getElementById("mRoic").textContent = fmt(m.roic, "%");
       document.getElementById("mRoe").textContent = fmt(m.roe, "%");
+      document.getElementById("mRevGrowth").textContent = m.rev_growth !== null ? `${m.rev_growth > 0 ? "+" : ""}${m.rev_growth}%` : "—";
       document.getElementById("mGross").textContent = fmt(m.gross_margin, "%");
       document.getElementById("mOp").textContent = fmt(m.op_margin, "%");
       document.getElementById("mNet").textContent = fmt(m.net_margin, "%");
+      document.getElementById("mFcfMargin").textContent = fmt(m.fcf_margin, "%");
       document.getElementById("mDebt").textContent = fmt(m.debt_to_equity, "x", 2);
       document.getElementById("mCr").textContent = fmt(m.current_ratio, "x", 2);
+
+      const shareRow = document.getElementById("shareRow");
+      if (d.share_change) {
+        const scg = d.share_change;
+        shareRow.style.display = "flex";
+        const cls = scg.tone === "good" ? "c-green" : (scg.tone === "bad" ? "c-red" : "");
+        document.getElementById("mShares").className = "stat-v " + cls;
+        document.getElementById("mShares").textContent = `${scg.yoy_pct > 0 ? "+" : ""}${scg.yoy_pct}% (${scg.tone === "good" ? "байбэк" : (scg.tone === "bad" ? "размытие" : "стабильно")})`;
+      } else {
+        shareRow.style.display = "none";
+      }
+
       document.getElementById("mDiv").textContent = fmt(m.div_yield, "%", 2);
       document.getElementById("mBeta").textContent = fmt(m.beta, "", 2);
 
-      // Вкладка Рынок: Конкуренты (Peers)
+      // Вкладка Рынок: Peers, Инсайдеры, Отчёты, График цены + Теханализ
       const peersWrap = document.getElementById("peersWrap");
       if (d.peers && d.peers.length) {
         peersWrap.style.display = "block";
@@ -1059,7 +1274,6 @@
         peersWrap.style.display = "none";
       }
 
-      // Инсайдеры
       const insWrap = document.getElementById("insidersWrap");
       if (d.insiders) {
         insWrap.style.display = "block";
@@ -1078,7 +1292,6 @@
         insWrap.style.display = "none";
       }
 
-      // Квартальные отчёты
       const earnWrap = document.getElementById("earningsWrap");
       if (d.earnings && d.earnings.length) {
         earnWrap.style.display = "block";
@@ -1097,11 +1310,11 @@
         earnWrap.style.display = "none";
       }
 
-      // Мини-блок теханализа
       const techWrap = document.getElementById("techWrap");
       if (d.technicals) {
         const t = d.technicals;
         techWrap.style.display = "block";
+        renderPriceChart(d);
         document.getElementById("tTrend").textContent = t.trend;
         document.getElementById("tSma").textContent = `SMA50: ${t.sma50 || "—"} · SMA200: ${t.sma200 || "—"}`;
         document.getElementById("tRsi").textContent = t.rsi14;

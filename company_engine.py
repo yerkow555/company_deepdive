@@ -44,7 +44,6 @@ CURRENCY_SIGN = {
     "JPY": "¥",
 }
 
-# Ориентиры P/E по секторам и индустриям Finnhub
 SECTOR_PE_BENCHMARK = {
     "Technology": 28.0,
     "Semiconductors": 30.0,
@@ -76,7 +75,6 @@ SECTOR_PE_BENCHMARK = {
     "Real Estate": 24.0,
 }
 
-# Автоматический маппинг бумаг РК с двойным листингом
 KASE_DUAL_MAP = {
     "HSBK": ("HSBK.IL", "Halyk Bank (GDR / KASE)", "Banking"),
     "KZAP": ("KAP.IL", "Казатомпром (GDR / KASE)", "Energy"),
@@ -85,7 +83,6 @@ KASE_DUAL_MAP = {
     "KSPI": ("KSPI", "Kaspi.kz (NASDAQ / KASE)", "Financial Services"),
 }
 
-# Кураторская база: Суть бизнеса, Moat и ключевые риски для топ-компаний чата
 COMPANY_PROFILES = {
     "NVDA": {
         "business": "Мировой лидер в разработке графических процессоров (GPU) и сетевой инфраструктуры для дата-центров, ИИ-кластеров и игр. Главный драйвер прибыли — сегмент Data Center.",
@@ -209,7 +206,6 @@ COMPANY_PROFILES = {
     },
 }
 
-# База фундаментала для локальных голубых фишек KASE (без зарубежного листинга)
 KASE_LOCAL_DB = {
     "KMGZ": {
         "name": "КазМунайГаз (KASE)",
@@ -316,7 +312,7 @@ KASE_LOCAL_DB = {
 }
 
 
-# ---------------- SQLite кэш с гибким TTL ----------------
+# ---------------- SQLite кэш ----------------
 
 def _get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=15)
@@ -370,6 +366,15 @@ def _cache_set(key: str, data) -> None:
 
 # ---------------- Внешние источники данных ----------------
 
+def _safe_num(val, digits=1):
+    if val is None or (isinstance(val, float) and (np.isnan(val) or np.isinf(val))):
+        return None
+    try:
+        return round(float(val), digits)
+    except Exception:
+        return None
+
+
 def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | None:
     api_key = os.getenv("FINNHUB_API_KEY", "").strip()
     if not api_key:
@@ -422,10 +427,10 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
     return df
 
 
-def _fetch_yf_statements_metrics(symbol: str) -> dict:
-    """Резервный расчёт фундаментала напрямую из фин. отчётов (для международных бирж и без ключа Finnhub)."""
-    cache_key = f"yf_stmt:{symbol}"
-    cached = _cache_get(cache_key, ttl_sec=43200)
+def _fetch_yf_deep_financials(symbol: str) -> dict:
+    """Глубокий фундамент из отчётов yfinance: 4-летняя динамика, ROIC, Кэш vs Долг, байбэки/размытие."""
+    cache_key = f"yf_deep_v2:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
 
@@ -456,11 +461,32 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
                         return float(v)
             return None
 
+        # 1. История выручки и чистой прибыли за 4 года (в млрд, хронологически)
+        annual_history = []
+        if inc is not None and not inc.empty:
+            cols_count = min(4, inc.shape[1])
+            for c_idx in range(cols_count - 1, -1, -1):
+                col_dt = inc.columns[c_idx]
+                year_lbl = str(col_dt.year) if hasattr(col_dt, "year") else str(col_dt)[:4]
+                rev = _val(inc, ["Total Revenue", "Operating Revenue"], c_idx)
+                ni = _val(inc, ["Net Income", "Net Income Common Stockholders"], c_idx)
+                if rev is not None or ni is not None:
+                    annual_history.append({
+                        "year": year_lbl,
+                        "revenue_b": round(rev / 1e9, 2) if rev is not None else None,
+                        "net_income_b": round(ni / 1e9, 2) if ni is not None else None,
+                    })
+        if annual_history:
+            out["annual_history"] = annual_history
+
+        # 2. Базовые метрики последнего года
         rev_0 = _val(inc, ["Total Revenue", "Operating Revenue"], 0)
         rev_1 = _val(inc, ["Total Revenue", "Operating Revenue"], 1)
         gross_0 = _val(inc, ["Gross Profit"], 0)
         ebit_0 = _val(inc, ["Operating Income", "EBIT"], 0)
         ni_0 = _val(inc, ["Net Income", "Net Income Common Stockholders"], 0)
+        tax_0 = _val(inc, ["Tax Provision"], 0)
+        pretax_0 = _val(inc, ["Pretax Income"], 0)
 
         if rev_0 and rev_0 > 0:
             if gross_0 is not None:
@@ -472,9 +498,14 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
             if rev_1 and rev_1 > 0:
                 out["rev_growth"] = round(((rev_0 / rev_1) - 1) * 100, 1)
 
+        # 3. Баланс: Кэш vs Долг, Ликвидность, ROE
         equity = _val(bal, ["Stockholders Equity", "Total Equity Gross Minority Interest"], 0)
         debt = _val(bal, ["Total Debt"], 0)
-        cash = _val(bal, ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"], 0)
+        cash = _val(
+            bal,
+            ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
+            0,
+        )
         curr_a = _val(bal, ["Current Assets"], 0)
         curr_l = _val(bal, ["Current Liabilities"], 0)
 
@@ -485,11 +516,32 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
                 out["debt_to_equity"] = round(debt / equity, 2)
         if curr_a and curr_l and curr_l > 0:
             out["current_ratio"] = round(curr_a / curr_l, 2)
-        if cash is not None:
-            out["cash_b"] = round(cash / 1e9, 2)
-        if debt is not None:
-            out["debt_b"] = round(debt / 1e9, 2)
 
+        if cash is not None or debt is not None:
+            cash_b = round(cash / 1e9, 2) if cash is not None else 0.0
+            debt_b = round(debt / 1e9, 2) if debt is not None else 0.0
+            net_cash_b = round(cash_b - debt_b, 2)
+            out["balance_sheet"] = {
+                "cash_b": cash_b,
+                "debt_b": debt_b,
+                "net_cash_b": net_cash_b,
+                "status": "Чистый кэш" if net_cash_b >= 0 else "Чистый долг",
+            }
+
+        # 4. ROIC = NOPAT / Invested Capital
+        if ebit_0 is not None and equity is not None:
+            if pretax_0 and pretax_0 > 0 and tax_0 is not None:
+                tax_rate = float(np.clip(tax_0 / pretax_0, 0.0, 0.40))
+            else:
+                tax_rate = 0.21
+            nopat = ebit_0 * (1.0 - tax_rate)
+            inv_cap = equity + (debt or 0.0) - (cash or 0.0)
+            if inv_cap > 0:
+                roic_val = (nopat / inv_cap) * 100
+                if -200 <= roic_val <= 300:
+                    out["roic"] = round(roic_val, 1)
+
+        # 5. Свободный денежный поток (FCF) и мультипликаторы
         fcf = _val(cf, ["Free Cash Flow"], 0)
         if fcf is not None and rev_0 and rev_0 > 0:
             out["fcf_margin"] = round((fcf / rev_0) * 100, 1)
@@ -497,6 +549,30 @@ def _fetch_yf_statements_metrics(symbol: str) -> dict:
             out["pe"] = round((out["market_cap_b"] * 1e9) / ni_0, 1)
         if out.get("market_cap_b") and fcf and fcf > 0:
             out["p_fcf"] = round((out["market_cap_b"] * 1e9) / fcf, 1)
+
+        # 6. Байбэки vs Размытие (изменение числа акций YoY)
+        sh_0 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 0) or _val(
+            bal, ["Ordinary Shares Number", "Share Issued"], 0
+        )
+        sh_1 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 1) or _val(
+            bal, ["Ordinary Shares Number", "Share Issued"], 1
+        )
+        if sh_0 and sh_1 and sh_1 > 0:
+            sh_chg = round(((sh_0 / sh_1) - 1) * 100, 2)
+            if sh_chg <= -0.5:
+                sh_tag = "Байбэки (выкуп акций)"
+                sh_tone = "good"
+            elif sh_chg >= 1.5:
+                sh_tag = "Размытие доли (допэмиссия)"
+                sh_tone = "bad"
+            else:
+                sh_tag = "Стабильное число акций"
+                sh_tone = "mid"
+            out["share_change"] = {
+                "yoy_pct": sh_chg,
+                "tag": sh_tag,
+                "tone": sh_tone,
+            }
     except Exception:
         pass
 
@@ -597,16 +673,7 @@ def _fetch_peers_comparison(symbol: str) -> list[dict]:
     return out
 
 
-# ---------------- Математика: Теханализ, Reverse DCF, Скоринг, Флаги ----------------
-
-def _safe_num(val, digits=1):
-    if val is None or (isinstance(val, float) and (np.isnan(val) or np.isinf(val))):
-        return None
-    try:
-        return round(float(val), digits)
-    except Exception:
-        return None
-
+# ---------------- Математика: Теханализ + График цены, Reverse DCF, Скоринг, Флаги ----------------
 
 def _calc_technicals(df: pd.DataFrame) -> dict:
     if df is None or len(df) < 30:
@@ -622,8 +689,10 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
     low_52w = float(last_252["Low"].min()) if "Low" in last_252 else float(last_252["Close"].min())
     pos_52w = ((price - low_52w) / (high_52w - low_52w) * 100) if high_52w > low_52w else 50.0
 
-    sma50 = float(close.rolling(50).mean().iloc[-1]) if len(close) >= 50 else None
-    sma200 = float(close.rolling(200).mean().iloc[-1]) if len(close) >= 200 else None
+    sma50_s = close.rolling(50).mean()
+    sma200_s = close.rolling(200).mean()
+    sma50 = float(sma50_s.iloc[-1]) if len(close) >= 50 and pd.notna(sma50_s.iloc[-1]) else None
+    sma200 = float(sma200_s.iloc[-1]) if len(close) >= 200 and pd.notna(sma200_s.iloc[-1]) else None
 
     delta = close.diff()
     gain = delta.clip(lower=0).rolling(14).mean()
@@ -660,6 +729,25 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
 
     macd_tag = "Бычий импульс" if macd_val > sig_val else "Медвежий импульс"
 
+    # Данные для графика цены за 1 год (~85 точек, чтобы быстро рендерилось на смартфоне)
+    chart_df = pd.DataFrame({
+        "price": close,
+        "sma50": sma50_s,
+        "sma200": sma200_s,
+    }).tail(252)
+
+    step = max(1, len(chart_df) // 85)
+    sampled = chart_df.iloc[::step]
+    if sampled.index[-1] != chart_df.index[-1]:
+        sampled = pd.concat([sampled, chart_df.iloc[[-1]]])
+
+    price_chart = {
+        "dates": [idx.strftime("%d.%m.%y") for idx in sampled.index],
+        "prices": [round(float(v), 2) for v in sampled["price"]],
+        "sma50": [round(float(v), 2) if pd.notna(v) else None for v in sampled["sma50"]],
+        "sma200": [round(float(v), 2) if pd.notna(v) else None for v in sampled["sma200"]],
+    }
+
     return {
         "price": round(price, 2),
         "change_pct": round(chg_pct, 2),
@@ -672,6 +760,7 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
         "rsi_tag": rsi_tag,
         "trend": trend,
         "macd_tag": macd_tag,
+        "price_chart": price_chart,
     }
 
 
@@ -681,7 +770,6 @@ def _calc_reverse_dcf(
     discount_rate: float = 0.10,
     terminal_g: float = 0.03,
 ) -> dict | None:
-    """Вычисляет, какой среднегодовой рост прибыли на 5 лет рынок уже заложил в цену."""
     basis = "P/E (TTM)"
     target_pe = pe_ratio
     if not target_pe or target_pe <= 0 or target_pe > 200:
@@ -729,7 +817,6 @@ def _calc_reverse_dcf(
 def _score_company(m: dict, sector: str) -> dict:
     bench_pe = SECTOR_PE_BENCHMARK.get(sector, 20.0)
 
-    # 1. Оценка (Valuation) — если нет P/E TTM, используем Forward P/E или P/FCF
     val_score = 5.0
     eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
     if eff_pe and eff_pe > 0:
@@ -748,7 +835,6 @@ def _score_company(m: dict, sector: str) -> dict:
         pf = m["p_fcf"]
         val_score = 8.0 if pf <= 15 else 6.0 if pf <= 25 else 4.0 if pf <= 40 else 2.5
 
-    # 2. Рост (Growth)
     gr_score = 5.0
     rg = m.get("rev_growth")
     if rg is not None:
@@ -763,8 +849,10 @@ def _score_company(m: dict, sector: str) -> dict:
         else:
             gr_score = 3.0
 
-    # 3. Качество (Quality / Margins + ROE)
     q_pts = []
+    if m.get("roic") is not None:
+        roic = m["roic"]
+        q_pts.append(9.5 if roic >= 20 else 8.0 if roic >= 12 else 6.0 if roic >= 6 else 3.0)
     if m.get("roe") is not None:
         roe = m["roe"]
         q_pts.append(9.5 if roe >= 25 else 8.0 if roe >= 15 else 6.0 if roe >= 8 else 3.0)
@@ -773,7 +861,6 @@ def _score_company(m: dict, sector: str) -> dict:
         q_pts.append(9.5 if nm >= 22 else 7.5 if nm >= 12 else 5.5 if nm >= 5 else 2.5)
     qual_score = round(float(np.mean(q_pts)), 1) if q_pts else 5.5
 
-    # 4. Финансовое здоровье (Health)
     h_pts = []
     if m.get("debt_to_equity") is not None:
         de = m["debt_to_equity"]
@@ -794,47 +881,51 @@ def _score_company(m: dict, sector: str) -> dict:
     }
 
 
-def _build_flags(m: dict, scores: dict, earnings: list, tech: dict | None) -> list[dict]:
-    """Генерирует понятные сильные стороны (green), нюансы (yellow) и красные флаги (red)."""
+def _build_flags(
+    m: dict,
+    scores: dict,
+    earnings: list,
+    tech: dict | None,
+    bal_sheet: dict | None,
+    share_chg: dict | None,
+) -> list[dict]:
     flags = []
 
     rg = m.get("rev_growth")
     gm = m.get("gross_margin")
-    nm = m.get("net_margin")
+    roic = m.get("roic")
     roe = m.get("roe")
     de = m.get("debt_to_equity")
-    cr = m.get("current_ratio")
     beta = m.get("beta")
     bench_pe = scores.get("sector_pe_benchmark", 20.0)
     eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
 
-    # Рост и маржа
     if rg is not None and rg >= 20:
         extra = f" при валовой марже {gm}%" if gm and gm >= 45 else ""
         flags.append({"type": "green", "text": f"Сильный рост выручки (+{rg}% YoY){extra} — бизнес активно расширяется."})
     elif rg is not None and rg < 0:
         flags.append({"type": "red", "text": f"Выручка сокращается ({rg}% YoY) — важно проверить причины спада продаж."})
 
-    # Эффективность / ROE / Маржа
-    if roe is not None and roe >= 20 and (nm is None or nm >= 15):
-        flags.append({"type": "green", "text": f"Высокая эффективность капитала (ROE {roe}%) — признак сильного конкурентного преимущества."})
+    if roic is not None and roic >= 18:
+        flags.append({"type": "green", "text": f"Выдающаяся отдача на капитал (ROIC {roic}%) — компания крайне эффективно реинвестирует прибыль."})
     elif roe is not None and roe < 0:
         flags.append({"type": "red", "text": f"Отрицательная рентабельность капитала (ROE {roe}%) — бизнес убыточен по итогам года."})
 
-    # Баланс и долг
-    if de is not None and de <= 0.45:
-        cr_txt = f" и высокий запас ликвидности ({cr}x)" if cr and cr >= 1.5 else ""
-        flags.append({"type": "green", "text": f"Крепкий баланс: низкий долг (Debt/Equity {de}x){cr_txt}."})
+    if bal_sheet and bal_sheet.get("net_cash_b", 0) > 0:
+        flags.append({"type": "green", "text": f"Чистый кэш на балансе: денежная подушка ({bal_sheet['cash_b']} млрд) полностью покрывает весь долг ({bal_sheet['debt_b']} млрд)."})
     elif de is not None and de >= 2.0:
-        flags.append({"type": "red", "text": f"Высокая долговая нагрузка (Debt/Equity {de}x) — повышенный риск при высоких ставках."})
+        flags.append({"type": "red", "text": f"Высокая долговая нагрузка (Debt/Equity {de}x) — повышенный риск при дорогих кредитах."})
 
-    # Оценка к сектору
+    if share_chg and share_chg.get("tone") == "good":
+        flags.append({"type": "green", "text": f"Компания выкупает собственные акции ({share_chg['yoy_pct']}% за год), увеличивая вашу долю в бизнесе."})
+    elif share_chg and share_chg.get("tone") == "bad":
+        flags.append({"type": "yellow", "text": f"Размытие акционеров: число акций выросло на +{share_chg['yoy_pct']}% за год."})
+
     if eff_pe and eff_pe > bench_pe * 1.55:
         flags.append({"type": "yellow", "text": f"Дорогая оценка ({eff_pe}x против ориентира сектора ~{bench_pe}x) — рынок ждёт безупречных отчётов."})
     elif eff_pe and eff_pe <= bench_pe * 0.75:
         flags.append({"type": "green", "text": f"Торгуется с дисконтом к сектору ({eff_pe}x против ~{bench_pe}x)."})
 
-    # Отчёты
     if len(earnings) >= 3:
         beats = sum(1 for e in earnings if e.get("surprise_pct") is not None and e["surprise_pct"] >= 0)
         if beats == len(earnings):
@@ -842,11 +933,9 @@ def _build_flags(m: dict, scores: dict, earnings: list, tech: dict | None) -> li
         elif beats <= 1:
             flags.append({"type": "red", "text": "Компания регулярно не дотягивает до прогнозов Уолл-стрит по прибыли."})
 
-    # Волатильность
     if beta is not None and beta >= 1.6:
         flags.append({"type": "yellow", "text": f"Высокая волатильность (Бета {beta}) — акция реагирует на рынок значительно резче индекса."})
 
-    # Теханализ
     if tech:
         rsi = tech.get("rsi14")
         trend = tech.get("trend", "")
@@ -870,13 +959,11 @@ def analyze_company(raw_ticker: str) -> dict:
     market_note = None
     display_ticker = t
 
-    # 1. KASE Global (например NVDA_KZ -> NVDA)
     if t.endswith("_KZ"):
         base = t[:-3]
         market_note = f"Тикер {t} (KASE Global) проанализирован по базовому активу {base} в США."
         t = base
 
-    # 2. Локальные бумаги KASE без зарубежного листинга
     if t in KASE_LOCAL_DB:
         loc = KASE_LOCAL_DB[t]
         metrics = {
@@ -885,6 +972,7 @@ def analyze_company(raw_ticker: str) -> dict:
             "pb": loc["pb"],
             "p_fcf": None,
             "roe": loc["roe"],
+            "roic": None,
             "gross_margin": loc["gross_margin"],
             "op_margin": None,
             "net_margin": loc["net_margin"],
@@ -896,7 +984,7 @@ def analyze_company(raw_ticker: str) -> dict:
             "beta": loc["beta"],
         }
         scores = _score_company(metrics, loc["sector"])
-        flags = _build_flags(metrics, scores, [], None)
+        flags = _build_flags(metrics, scores, [], None, None, None)
         return {
             "ticker": t,
             "name": loc["name"],
@@ -916,6 +1004,9 @@ def analyze_company(raw_ticker: str) -> dict:
             "flags": flags,
             "scores": scores,
             "metrics": metrics,
+            "annual_history": [],
+            "balance_sheet": None,
+            "share_change": None,
             "reverse_dcf": _calc_reverse_dcf(loc["pe"]),
             "analyst": None,
             "earnings": [],
@@ -926,7 +1017,6 @@ def analyze_company(raw_ticker: str) -> dict:
             "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         }
 
-    # 3. Двойной листинг РК
     override_name = None
     override_sector = None
     if t in KASE_DUAL_MAP:
@@ -939,11 +1029,13 @@ def analyze_company(raw_ticker: str) -> dict:
     market_label = "Международный рынок" if is_foreign else "США (NYSE / NASDAQ)"
     currency = next((curr for sfx, curr in EXCHANGE_CURRENCY.items() if t.endswith(sfx)), "USD")
 
-    # 4. История для теханализа и 52W
+    # История для теханализа, 52W и графика цены за год
     hist_df = _fetch_yf_history(t)
     tech = _calc_technicals(hist_df)
 
-    # 5. Актуальные данные Finnhub (для США/ADR) + резерв из отчётности
+    # Глубокий фундамент из отчётности (4-летняя динамика, ROIC, Кэш/Долг, байбэки)
+    deep = _fetch_yf_deep_financials(t)
+
     profile_fh = {}
     quote = {}
     fh_metrics = {}
@@ -983,8 +1075,6 @@ def analyze_company(raw_ticker: str) -> dict:
         next_earnings = _fetch_next_earnings(t)
         peers = _fetch_peers_comparison(t)
 
-    stmt = _fetch_yf_statements_metrics(t) if (is_foreign or not fh_metrics) else {}
-
     price = _safe_num(quote.get("c"), 2) if quote.get("c") else tech.get("price")
     change_pct = _safe_num(quote.get("dp"), 2) if quote.get("dp") is not None else tech.get("change_pct")
 
@@ -993,35 +1083,38 @@ def analyze_company(raw_ticker: str) -> dict:
             f"Не удалось найти котировки для тикера «{display_ticker}». Проверьте написание (для Европы нужен суффикс, например ASML.AS или SAP.DE)."
         )
 
-    currency = str(profile_fh.get("currency") or stmt.get("currency") or currency).upper()
+    currency = str(profile_fh.get("currency") or deep.get("currency") or currency).upper()
     sector = override_sector or profile_fh.get("finnhubIndustry") or "Technology"
     name = override_name or profile_fh.get("name") or t
     mcap_b = (
         round(float(profile_fh["marketCapitalization"]) / 1000, 2)
         if profile_fh.get("marketCapitalization")
-        else stmt.get("market_cap_b")
+        else deep.get("market_cap_b")
     )
 
     metrics = {
-        "pe": _safe_num(fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM") or stmt.get("pe"), 1),
+        "pe": _safe_num(fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM") or deep.get("pe"), 1),
         "forward_pe": _safe_num(fh_metrics.get("forwardPE"), 1),
         "pb": _safe_num(fh_metrics.get("pbAnnual") or fh_metrics.get("pbQuarterly"), 2),
-        "p_fcf": _safe_num(fh_metrics.get("pfcfShareTTM") or stmt.get("p_fcf"), 1),
-        "roe": _safe_num(fh_metrics.get("roeTTM") or stmt.get("roe"), 1),
-        "gross_margin": _safe_num(fh_metrics.get("grossMarginTTM") or stmt.get("gross_margin"), 1),
-        "op_margin": _safe_num(fh_metrics.get("operatingMarginTTM") or stmt.get("op_margin"), 1),
-        "net_margin": _safe_num(fh_metrics.get("netProfitMarginTTM") or stmt.get("net_margin"), 1),
-        "fcf_margin": _safe_num(stmt.get("fcf_margin"), 1),
-        "rev_growth": _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or stmt.get("rev_growth"), 1),
-        "debt_to_equity": _safe_num(fh_metrics.get("totalDebt/totalEquityQuarterly") or stmt.get("debt_to_equity"), 2),
-        "current_ratio": _safe_num(fh_metrics.get("currentRatioQuarterly") or stmt.get("current_ratio"), 2),
+        "p_fcf": _safe_num(fh_metrics.get("pfcfShareTTM") or deep.get("p_fcf"), 1),
+        "roe": _safe_num(fh_metrics.get("roeTTM") or deep.get("roe"), 1),
+        "roic": _safe_num(deep.get("roic") or fh_metrics.get("roiTTM"), 1),
+        "gross_margin": _safe_num(fh_metrics.get("grossMarginTTM") or deep.get("gross_margin"), 1),
+        "op_margin": _safe_num(fh_metrics.get("operatingMarginTTM") or deep.get("op_margin"), 1),
+        "net_margin": _safe_num(fh_metrics.get("netProfitMarginTTM") or deep.get("net_margin"), 1),
+        "fcf_margin": _safe_num(deep.get("fcf_margin"), 1),
+        "rev_growth": _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or deep.get("rev_growth"), 1),
+        "debt_to_equity": _safe_num(fh_metrics.get("totalDebt/totalEquityQuarterly") or deep.get("debt_to_equity"), 2),
+        "current_ratio": _safe_num(fh_metrics.get("currentRatioQuarterly") or deep.get("current_ratio"), 2),
         "div_yield": _safe_num(fh_metrics.get("dividendYieldIndicatedAnnual"), 2),
         "beta": _safe_num(fh_metrics.get("beta"), 2),
     }
 
+    bal_sheet = deep.get("balance_sheet")
+    share_chg = deep.get("share_change")
     scores = _score_company(metrics, sector)
     rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
-    flags = _build_flags(metrics, scores, earnings, tech if tech else None)
+    flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
     curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
 
     return {
@@ -1040,6 +1133,9 @@ def analyze_company(raw_ticker: str) -> dict:
         "flags": flags,
         "scores": scores,
         "metrics": metrics,
+        "annual_history": deep.get("annual_history", []),
+        "balance_sheet": bal_sheet,
+        "share_change": share_chg,
         "reverse_dcf": rev_dcf,
         "analyst": analyst,
         "earnings": earnings,
@@ -1052,12 +1148,8 @@ def analyze_company(raw_ticker: str) -> dict:
 
 
 if __name__ == "__main__":
-    for test_ticker in ["NVDA", "ASML.AS", "KMGZ"]:
+    for test_ticker in ["NVDA", "ASML.AS"]:
         print(f"\n================ {test_ticker} ================")
-        try:
-            res = analyze_company(test_ticker)
-            print(f"{res['name']} | {res['market']} | {res['currency_sign']}{res['price']}")
-            print("Скоринг:", res["scores"])
-            print("Флаги:", len(res["flags"]), "| Профиль Moat:", bool(res["profile"]), "| Peers:", [p["ticker"] for p in res["peers"]])
-        except Exception as e:
-            print("Ошибка:", e)
+        res = analyze_company(test_ticker)
+        print("ROIC:", res["metrics"]["roic"], "| Кэш/Долг:", res["balance_sheet"], "| Акции:", res["share_change"])
+        print("4 года:", res["annual_history"])
