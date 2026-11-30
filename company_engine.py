@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
+import gc
 import json
 import math
 import os
 from pathlib import Path
 import sqlite3
+import threading
 import time
 import warnings
 
@@ -15,6 +17,10 @@ import yfinance as yf
 warnings.filterwarnings("ignore")
 
 DB_PATH = Path(__file__).resolve().parent / "cache.db"
+
+# Ограничитель одновременных тяжёлых расчётов (защита от 502 / Out of Memory на 512 МБ)
+_HEAVY_SEM = threading.Semaphore(2)
+FULL_RESULT_TTL_SEC = 300  # 5 минут кэш готового ответа по тикеру
 
 EXCHANGE_CURRENCY = {
     ".L": "GBP",
@@ -448,12 +454,6 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
-    """
-    Глубокий фундамент из отчётности yfinance:
-    4-летняя динамика P&L / Cash Flow & CapEx / Cash & Debt, ROIC, ROA, ROCE,
-    R&D%, Tax Rate, Piotroski F-Score, Altman Z-Score, Graham Number,
-    сплиты, целевые цены, прогнозы, шорты и профиль компании.
-    """
     cache_key = f"yf_deep_v5:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
@@ -513,7 +513,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         if annual_history:
             out["annual_history"] = annual_history
 
-        # 2. История Cash Flow & CapEx за 4 года (CapEx отрицательный для графика вниз)
+        # 2. История Cash Flow & CapEx за 4 года
         cf_history = []
         if cf is not None and not cf.empty:
             cols_cf = min(4, cf.shape[1])
@@ -637,7 +637,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             if -500 <= ic <= 500:
                 out["interest_coverage"] = round(ic, 1)
 
-        # Баланс Кэш vs Долг + Оборотный капитал и Балансовая стоимость
         if cash_0 is not None or debt_0 is not None:
             cash_b = round(cash_0 / 1e9, 2) if cash_0 is not None else 0.0
             debt_b = round(debt_0 / 1e9, 2) if debt_0 is not None else 0.0
@@ -653,7 +652,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 "status": "Чистый кэш" if net_cash_b >= 0 else "Чистый долг",
             }
 
-        # Payout Ratio
         if div_paid_0 and abs(div_paid_0) > 0:
             div_abs = abs(div_paid_0)
             if ni_0 and ni_0 > 0:
@@ -665,7 +663,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 if fpr <= 500:
                     out["fcf_payout_ratio"] = round(fpr, 1)
 
-        # ROIC
         if ebit_0 is not None and equity_0 is not None:
             if pretax_0 and pretax_0 > 0 and tax_0 is not None:
                 tax_rate = float(np.clip(tax_0 / pretax_0, 0.0, 0.40))
@@ -678,7 +675,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 if -200 <= roic_val <= 300:
                     out["roic"] = round(roic_val, 1)
 
-        # Enterprise Value и мультипликаторы
         if mcap_raw and mcap_raw > 0:
             ev_raw = mcap_raw + (debt_0 or 0.0) - (cash_0 or 0.0)
             out["ev_b"] = round(ev_raw / 1e9, 2)
@@ -697,7 +693,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             if ebitda_0 and ebitda_0 > 0 and ev_raw > 0:
                 out["ev_ebitda"] = round(ev_raw / ebitda_0, 1)
 
-        # Байбэки vs Размытие
         if sh_0 and sh_1 and sh_1 > 0:
             sh_chg = round(((sh_0 / sh_1) - 1) * 100, 2)
             if sh_chg <= -0.5:
@@ -709,13 +704,11 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             out["share_change"] = {"yoy_pct": sh_chg, "tag": sh_tag, "tone": sh_tone}
             out["buyback_yield"] = round(-sh_chg, 2)
 
-        # Число Грэма
         if ni_0 and ni_0 > 0 and equity_0 and equity_0 > 0 and sh_0 and sh_0 > 0:
             eps_val = ni_0 / sh_0
             bvps_val = equity_0 / sh_0
             out["graham_number"] = round(math.sqrt(22.5 * eps_val * bvps_val), 2)
 
-        # Piotroski F-Score (0–9)
         f_checks = []
         if ni_0 is not None:
             f_checks.append(1 if ni_0 > 0 else 0)
@@ -744,7 +737,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             f_tone = "good" if ratio_f >= 0.72 else ("mid" if ratio_f >= 0.45 else "bad")
             out["piotroski"] = {"score": f_score, "max": f_max, "zone": f_zone, "tone": f_tone}
 
-        # Altman Z-Score
         if (
             assets_0 and assets_0 > 0
             and liab_0 and liab_0 > 0
@@ -766,7 +758,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 z_tone = "good" if z_r >= 2.99 else ("mid" if z_r >= 1.81 else "bad")
                 out["altman_z"] = {"score": z_r, "zone": z_zone, "tone": z_tone}
 
-        # 5. Целевые цены аналитиков
         try:
             apt = tk.analyst_price_targets
             if isinstance(apt, dict) and apt.get("mean"):
@@ -779,7 +770,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         except Exception:
             pass
 
-        # 6. Финансовый прогноз аналитиков (Выручка и EPS)
         forecast_fin = {}
         try:
             rev_est = tk.revenue_estimate
@@ -816,7 +806,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         if forecast_fin:
             out["financial_forecast"] = forecast_fin
 
-        # 7. История сплитов акций
         try:
             sp = tk.splits
             if sp is not None and not sp.empty:
@@ -829,7 +818,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         except Exception:
             pass
 
-        # 8. Резервные данные из .info (таргеты, шорты, структура владения, руководство, описание)
         try:
             info = tk.info or {}
             if isinstance(info, dict) and info:
@@ -1324,15 +1312,11 @@ def _build_flags(
     return flags[:6]
 
 
-# ---------------- Главная функция анализа ----------------
+# ---------------- Главная функция анализа (с очередью и 5-мин кэшем) ----------------
 
-def analyze_company(raw_ticker: str) -> dict:
-    t = raw_ticker.strip().upper()
-    if not t:
-        raise ValueError("Введите тикер компании.")
-
+def _compute_company(display_ticker: str) -> dict:
+    t = display_ticker
     market_note = None
-    display_ticker = t
 
     if t.endswith("_KZ"):
         base = t[:-3]
@@ -1456,7 +1440,8 @@ def analyze_company(raw_ticker: str) -> dict:
     news = []
 
     if not is_foreign:
-        quote = _finnhub_get("/quote", {"symbol": t}, ttl_sec=60) or {}
+        # Кэш цены увеличен до 5 минут (300 сек) для экономии лимита Finnhub
+        quote = _finnhub_get("/quote", {"symbol": t}, ttl_sec=300) or {}
         profile_fh = _finnhub_get("/stock/profile2", {"symbol": t}, ttl_sec=86400) or {}
         m_resp = _finnhub_get("/stock/metric", {"symbol": t, "metric": "all"}, ttl_sec=43200) or {}
         fh_metrics = m_resp.get("metric", {}) if isinstance(m_resp, dict) else {}
@@ -1664,9 +1649,29 @@ def analyze_company(raw_ticker: str) -> dict:
     }
 
 
+def analyze_company(raw_ticker: str) -> dict:
+    display_ticker = raw_ticker.strip().upper()
+    if not display_ticker:
+        raise ValueError("Введите тикер компании.")
+
+    full_key = f"full_res_v1:{display_ticker}"
+    cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
+    if cached is not None:
+        return cached
+
+    with _HEAVY_SEM:
+        # Повторная проверка: если пока ждали очередь, другой пользователь уже посчитал этот тикер
+        cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
+        if cached is not None:
+            return cached
+        try:
+            result = _compute_company(display_ticker)
+            _cache_set(full_key, result)
+            return result
+        finally:
+            gc.collect()
+
+
 if __name__ == "__main__":
     res = analyze_company("NVDA")
-    print("CF 4y:", res["cashflow_history"])
-    print("Bal 4y:", res["balance_history"])
-    print("R&D%:", res["metrics"]["rd_pct"], "| Tax%:", res["metrics"]["tax_rate_pct"])
-    print("News count:", len(res["news"]), "| Targets:", res["price_targets"])
+    print("OK:", res["name"], "| Price:", res["price"], "| News:", len(res["news"]))
