@@ -467,11 +467,12 @@
     box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
   }
   .tg-gate-logo {
-    width: 60px;
-    height: 60px;
+    width: 64px;
+    height: 64px;
     margin: 0 auto 14px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%);
+    overflow: hidden;
+    background: #0a3647;
     border: 2px solid #f4be37;
     color: #f4be37;
     font-size: 28px;
@@ -479,6 +480,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .tg-gate-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.06);
+    display: block;
   }
   .tg-gate-brand {
     font-size: 11px;
@@ -552,8 +560,10 @@
 
 <div id="tgAuthGate">
   <div class="tg-gate-card">
-    <div class="tg-gate-logo">₸</div>
-    <div class="tg-gate-brand">От тенге к миллионам</div>
+    <div class="tg-gate-logo">
+      <img src="https://bond-calc.pages.dev/logo.jpg" alt="От тенге к миллионам" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+      <span style="display:none;">₸</span>
+    </div>
 
     <div id="tgGateLoading">
       <div class="tg-gate-spinner"></div>
