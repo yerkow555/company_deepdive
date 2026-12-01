@@ -564,6 +564,7 @@
       <img src="https://bond-calc.pages.dev/logo.jpg" alt="От тенге к миллионам" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
       <span style="display:none;">₸</span>
     </div>
+    <div class="tg-gate-brand">От тенге к миллионам</div>
 
     <div id="tgGateLoading">
       <div class="tg-gate-spinner"></div>
@@ -725,7 +726,7 @@
     <div class="card">
       <div class="search-wrap">
         <div class="search-row">
-          <input id="searchInput" class="input" type="text" placeholder="Тикер: NVDA, MRVL, ASML.AS, KSPI..." autocomplete="off" />
+          <input id="searchInput" class="input" type="text" placeholder="Тикер: NVDA, GOOGL, AVGO, MSFT..." autocomplete="off" />
           <button id="goBtn" class="btn-go">Анализ</button>
         </div>
         <div id="dropdown" class="dropdown"></div>
@@ -736,8 +737,8 @@
         <button class="chip" onclick="runCompany('AAPL')">AAPL</button>
         <button class="chip" onclick="runCompany('MSFT')">MSFT</button>
         <button class="chip" onclick="runCompany('AMZN')">AMZN</button>
-        <button class="chip" onclick="runCompany('ASML.AS')">ASML.AS</button>
-        <button class="chip" onclick="runCompany('KSPI')">KSPI</button>
+        <button class="chip" onclick="runCompany('GOOGL')">GOOGL</button>
+        <button class="chip" onclick="runCompany('AVGO')">AVGO</button>
       </div>
 
       <div id="errorBox" class="error-box"></div>
@@ -925,7 +926,7 @@
 
         <div id="cfChartWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Cash Flow &amp; CapEx (4 года, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
+            <div class="section-label">Cash Flow & CapEx (4 года, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
           </div>
           <div class="card">
             <div class="chart-box"><canvas id="cfChartCanvas"></canvas></div>
@@ -957,7 +958,7 @@
           <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Расходы на R&amp;D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">—</span></div>
+          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">—</span></div>
@@ -1239,29 +1240,62 @@
       const wrap = document.getElementById("targetChartWrap");
       destroyChart("target");
       const pt = d.price_targets;
-      const s6 = d.technicals && d.technicals.short_6m;
-      if (!pt || !pt.mean || !s6 || !s6.dates || !s6.dates.length || typeof Chart === "undefined") {
+      const y1 = d.technicals && d.technicals.price_charts && d.technicals.price_charts["1y"];
+      const src = (y1 && y1.dates && y1.dates.length) ? y1 : (d.technicals && d.technicals.short_6m);
+      if (!pt || !pt.mean || !src || !src.dates || !src.dates.length || typeof Chart === "undefined") {
         wrap.style.display = "none";
         return;
       }
       wrap.style.display = "block";
       const c = chartThemeColors();
-      const histLen = s6.dates.length;
-      const labels = s6.dates.concat(["+6 мес", "+12 мес"]);
-      const histData = s6.prices.concat([null, null]);
-      const lastP = s6.prices[histLen - 1];
+
+      // Прореживаем 12 месяцев истории до ~24 точек
+      const targetHistPts = 24;
+      const step = Math.max(1, Math.floor(src.dates.length / targetHistPts));
+      const hDates = [];
+      const hPrices = [];
+      for (let i = 0; i < src.dates.length; i += step) {
+        hDates.push(src.dates[i]);
+        hPrices.push(src.prices[i]);
+      }
+      if (hDates[hDates.length - 1] !== src.dates[src.dates.length - 1]) {
+        hDates.push(src.dates[src.dates.length - 1]);
+        hPrices.push(src.prices[src.prices.length - 1]);
+      }
+
+      // 12 шагов вперёд (~1/3 ширины графика под 12-месячный прогноз)
+      const fcSteps = 12;
+      const fcLabels = Array.from({ length: fcSteps }, (_, i) => {
+        if (i === 5) return "+6 мес";
+        if (i === fcSteps - 1) return "+12 мес";
+        return "";
+      });
+
+      const histLen = hDates.length;
+      const labels = hDates.concat(fcLabels);
+      const histData = hPrices.concat(new Array(fcSteps).fill(null));
+      const lastP = hPrices[histLen - 1];
       const pad = new Array(histLen - 1).fill(null);
 
-      const lineTo = (target) => target ? pad.concat([lastP, (lastP + target) / 2, target]) : null;
+      const lineTo = (target) => {
+        if (!target) return null;
+        const pts = [lastP];
+        for (let i = 1; i <= fcSteps; i++) {
+          pts.push(Number((lastP + (target - lastP) * (i / fcSteps)).toFixed(2)));
+        }
+        return pad.concat(pts);
+      };
+
+      const endRadii = (r) => [...new Array(histLen + fcSteps - 1).fill(0), r];
       const datasets = [
-        { label: "Цена (6 мес)", data: histData, borderColor: "#38bdf8", borderWidth: 2, pointRadius: 0, tension: 0.2 }
+        { label: "Цена (12 мес)", data: histData, borderColor: "#38bdf8", borderWidth: 2, pointRadius: 0, tension: 0.2 }
       ];
       if (pt.high) {
-        datasets.push({ label: "Макс", data: lineTo(pt.high), borderColor: "#22c55e", borderWidth: 1.7, borderDash: [4, 3], pointRadius: [...new Array(histLen + 1).fill(0), 3.5] });
+        datasets.push({ label: "Макс", data: lineTo(pt.high), borderColor: "#22c55e", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
       }
-      datasets.push({ label: "Средняя", data: lineTo(pt.mean), borderColor: "#f5c04a", borderWidth: 2.1, borderDash: [5, 3], pointRadius: [...new Array(histLen + 1).fill(0), 4] });
+      datasets.push({ label: "Средняя", data: lineTo(pt.mean), borderColor: "#f5c04a", borderWidth: 2.1, borderDash: [5, 3], pointRadius: endRadii(4) });
       if (pt.low) {
-        datasets.push({ label: "Мин", data: lineTo(pt.low), borderColor: "#ef4444", borderWidth: 1.7, borderDash: [4, 3], pointRadius: [...new Array(histLen + 1).fill(0), 3.5] });
+        datasets.push({ label: "Мин", data: lineTo(pt.low), borderColor: "#ef4444", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
       }
 
       const ctx = document.getElementById("targetChartCanvas").getContext("2d");
@@ -1273,7 +1307,7 @@
           maintainAspectRatio: false,
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
-            x: { ticks: { color: c.tick, maxTicksLimit: 5, font: { size: 10 } }, grid: { display: false } },
+            x: { ticks: { color: c.tick, maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
             y: { ticks: { color: c.tick, font: { size: 10 } }, grid: { color: c.grid } }
           }
         }
@@ -1604,6 +1638,12 @@
         tWrap.style.display = "block";
         const upMean = pt.upside_mean_pct;
         const clsMean = upMean >= 0 ? "c-green" : "c-red";
+        const medVal = pt.median || pt.mean;
+        const upMedian = (pt.median && d.price && d.price > 0)
+          ? Math.round(((pt.median / d.price) - 1) * 1000) / 10
+          : upMean;
+        const clsMedian = (upMedian !== null && upMedian >= 0) ? "c-green" : "c-red";
+
         document.getElementById("targetHeadline").innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
             <div>
@@ -1622,8 +1662,8 @@
           </div>
           <div class="target-cell mid">
             <div class="tg-k">Медиана</div>
-            <div class="tg-v">${pt.median ? esc(sign) + pt.median : esc(sign) + pt.mean}</div>
-            <div class="tg-s ${clsMean}">${fmtUp(upMean)}</div>
+            <div class="tg-v">${esc(sign)}${medVal}</div>
+            <div class="tg-s ${clsMedian}">${fmtUp(upMedian)}</div>
           </div>
           <div class="target-cell">
             <div class="tg-k">Макс. цель</div>
@@ -1971,7 +2011,7 @@
 
     async function runCompany(tickerArg) {
       const raw = (tickerArg || searchInput.value || "").trim().toUpperCase();
-      if (!raw) return showError("Введите тикер компании, например NVDA, ASML.AS или KSPI.");
+      if (!raw) return showError("Введите тикер компании, например NVDA, GOOGL или AVGO.");
       searchInput.value = raw;
       dropdown.classList.remove("open");
       errorBox.style.display = "none";
