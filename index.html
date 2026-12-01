@@ -441,13 +441,257 @@
   </style>
 </head>
 <body>
-  <div id="lockScreen" style="display:none;max-width:420px;margin:60px auto;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--border);text-align:center;">
-    <div style="font-size:36px;margin-bottom:10px;">🔒</div>
-    <div style="font-size:18px;font-weight:700;margin-bottom:8px;">Доступ закрыт</div>
-    <div id="lockMsg" style="font-size:13.5px;color:var(--muted);line-height:1.5;">
-      Инструмент доступен только для подписчиков закрытого чата «От тенге к миллионам».
+<!-- === ЭКРАН ПРОВЕРКИ ПОДПИСКИ «ОТ ТЕНГЕ К МИЛЛИОНАМ» === -->
+<style>
+  #tgAuthGate, #tgAuthGate * { box-sizing: border-box; }
+  #tgAuthGate {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--tg-theme-secondary-bg-color, #f1f5f7);
+    color: var(--tg-theme-text-color, #12232b);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .tg-gate-card {
+    width: 100%;
+    max-width: 390px;
+    background: var(--tg-theme-bg-color, #ffffff);
+    border: 1px solid rgba(12, 138, 158, 0.18);
+    border-radius: 20px;
+    padding: 24px 20px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
+  }
+  .tg-gate-logo {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%);
+    border: 2px solid #f4be37;
+    color: #f4be37;
+    font-size: 28px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tg-gate-brand {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #0c8a9e;
+    margin-bottom: 6px;
+  }
+  .tg-gate-title {
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0 0 8px;
+    line-height: 1.25;
+  }
+  .tg-gate-desc {
+    font-size: 13px;
+    color: var(--tg-theme-hint-color, #64748b);
+    margin: 0 0 18px;
+    line-height: 1.45;
+  }
+  .tg-gate-spinner {
+    width: 32px;
+    height: 32px;
+    margin: 6px auto 14px;
+    border: 3px solid rgba(12, 138, 158, 0.2);
+    border-top-color: #0c8a9e;
+    border-radius: 50%;
+    animation: tgGateSpin 0.8s linear infinite;
+  }
+  @keyframes tgGateSpin { to { transform: rotate(360deg); } }
+  .tg-gate-btn {
+    width: 100%;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    display: block;
+    text-decoration: none;
+  }
+  .tg-gate-btn-primary {
+    background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%);
+    color: #ffffff;
+    margin-bottom: 9px;
+  }
+  .tg-gate-btn-secondary {
+    background: rgba(12, 138, 158, 0.1);
+    border: 1px solid rgba(12, 138, 158, 0.35);
+    color: #0c8a9e;
+  }
+  .tg-gate-hidden { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    #tgAuthGate {
+      background: var(--tg-theme-secondary-bg-color, #0f171c);
+      color: var(--tg-theme-text-color, #f1f5f9);
+    }
+    .tg-gate-card {
+      background: var(--tg-theme-bg-color, #162229);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .tg-gate-brand, .tg-gate-btn-secondary { color: #22b8cf; }
+    .tg-gate-btn-secondary {
+      background: rgba(34, 184, 207, 0.14);
+      border-color: rgba(34, 184, 207, 0.4);
+    }
+  }
+</style>
+
+<div id="tgAuthGate">
+  <div class="tg-gate-card">
+    <div class="tg-gate-logo">₸</div>
+    <div class="tg-gate-brand">От тенге к миллионам</div>
+
+    <div id="tgGateLoading">
+      <div class="tg-gate-spinner"></div>
+      <h2 class="tg-gate-title">Проверяем доступ…</h2>
+      <p class="tg-gate-desc" style="margin-bottom:0;">Сверяем подписку на закрытый канал</p>
+    </div>
+
+    <div id="tgGateLocked" class="tg-gate-hidden">
+      <h2 class="tg-gate-title" id="tgGateTitle">Доступ по подписке</h2>
+      <p class="tg-gate-desc" id="tgGateDesc">Это приложение доступно участникам закрытого сообщества «От тенге к миллионам».</p>
+      <button type="button" class="tg-gate-btn tg-gate-btn-primary" id="tgGatePayBtn">Оформить подписку в @paytenge_bot</button>
+      <button type="button" class="tg-gate-btn tg-gate-btn-secondary" id="tgGateRetryBtn">Я уже подписан — проверить</button>
     </div>
   </div>
+</div>
+
+<script>
+(function () {
+  var PAY_BOT_URL = 'https://t.me/paytenge_bot';
+  var SESS_KEY = 'partner_sess_token';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  var gate = document.getElementById('tgAuthGate');
+  var loadingEl = document.getElementById('tgGateLoading');
+  var lockedEl = document.getElementById('tgGateLocked');
+  var titleEl = document.getElementById('tgGateTitle');
+  var descEl = document.getElementById('tgGateDesc');
+  var payBtn = document.getElementById('tgGatePayBtn');
+  var retryBtn = document.getElementById('tgGateRetryBtn');
+
+  function showLoading() {
+    loadingEl.classList.remove('tg-gate-hidden');
+    lockedEl.classList.add('tg-gate-hidden');
+  }
+
+  function showLocked(title, desc, showPay, retryLabel, closeOnRetry) {
+    loadingEl.classList.add('tg-gate-hidden');
+    lockedEl.classList.remove('tg-gate-hidden');
+    titleEl.textContent = title;
+    descEl.textContent = desc;
+    payBtn.classList.toggle('tg-gate-hidden', !showPay);
+    retryBtn.textContent = retryLabel || 'Проверить снова';
+    retryBtn.dataset.action = closeOnRetry ? 'close' : 'retry';
+  }
+
+  function unlock() {
+    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+  }
+
+  async function verifyAccess() {
+    showLoading();
+    var initData = (tg && tg.initData) ? tg.initData : '';
+    var savedToken = '';
+    try { savedToken = sessionStorage.getItem(SESS_KEY) || ''; } catch (_) {}
+
+    if (!initData && !savedToken) {
+      showLocked(
+        'Откройте в Telegram',
+        'Это приложение работает только внутри Telegram-бота канала «От тенге к миллионам».',
+        true,
+        'Обновить',
+        false
+      );
+      return;
+    }
+
+    try {
+      var resp = await fetch('/api/check-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: initData, sessionToken: savedToken })
+      });
+      var data = await resp.json();
+
+      if (data && data.ok) {
+        if (data.sessionToken) {
+          try { sessionStorage.setItem(SESS_KEY, data.sessionToken); } catch (_) {}
+        }
+        unlock();
+        return;
+      }
+
+      var reason = (data && data.reason) || '';
+      if (reason === 'not_member') {
+        showLocked(
+          'Доступ по подписке',
+          'Инструмент доступен подписчикам закрытого канала «От тенге к миллионам». После оплаты вернитесь сюда и нажмите проверку.',
+          true,
+          'Я уже подписан — проверить',
+          false
+        );
+      } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
+        try { sessionStorage.removeItem(SESS_KEY); } catch (_) {}
+        showLocked(
+          'Сессия устарела',
+          'Закройте это окно и откройте приложение заново через кнопку меню в боте.',
+          false,
+          'Закрыть окно',
+          true
+        );
+      } else {
+        showLocked(
+          'Ошибка проверки доступа',
+          'Не удалось проверить подписку. Проверьте интернет и повторите попытку.',
+          false,
+          'Повторить проверку',
+          false
+        );
+      }
+    } catch (_) {
+      showLocked(
+        'Нет связи с сервером',
+        'Проверьте подключение к интернету и нажмите «Повторить проверку».',
+        false,
+        'Повторить проверку',
+        false
+      );
+    }
+  }
+
+  payBtn.addEventListener('click', function () {
+    if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(PAY_BOT_URL);
+    else window.open(PAY_BOT_URL, '_blank');
+  });
+
+  retryBtn.addEventListener('click', function () {
+    if (retryBtn.dataset.action === 'close' && tg && typeof tg.close === 'function') {
+      tg.close();
+    } else {
+      verifyAccess();
+    }
+  });
+
+  verifyAccess();
+})();
+</script>
+<!-- === КОНЕЦ БЛОКА ПРОВЕРКИ === -->
 
   <div class="container">
     <div class="hero-banner">
@@ -464,7 +708,7 @@
     </div>
 
     <div class="section-head">
-      <div class="section-label">Поиск компании (США · Мир · KASE)</div>
+      <div class="section-label">Поиск компании (США · Мир · ADR)</div>
       <button class="guide-pill" onclick="openGuide()">? Как читать</button>
     </div>
 
@@ -476,14 +720,16 @@
         </div>
         <div id="dropdown" class="dropdown"></div>
       </div>
+
       <div class="chips">
         <button class="chip" onclick="runCompany('NVDA')">NVDA</button>
         <button class="chip" onclick="runCompany('AAPL')">AAPL</button>
         <button class="chip" onclick="runCompany('MSFT')">MSFT</button>
         <button class="chip" onclick="runCompany('AMZN')">AMZN</button>
-        <button class="chip" onclick="runCompany('GOOGL')">GOOGL</button>
-        <button class="chip" onclick="runCompany('AVGO')">AVGO</button>
+        <button class="chip" onclick="runCompany('ASML.AS')">ASML.AS</button>
+        <button class="chip" onclick="runCompany('KSPI')">KSPI</button>
       </div>
+
       <div id="errorBox" class="error-box"></div>
     </div>
 
@@ -669,7 +915,7 @@
 
         <div id="cfChartWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Cash Flow & CapEx (4 года, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
+            <div class="section-label">Cash Flow &amp; CapEx (4 года, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
           </div>
           <div class="card">
             <div class="chart-box"><canvas id="cfChartCanvas"></canvas></div>
@@ -701,7 +947,7 @@
           <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">—</span></div>
+          <div class="stat-row"><span class="stat-k">Расходы на R&amp;D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">—</span></div>
@@ -931,22 +1177,6 @@
 
     const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
 
-    async function checkAccess() {
-      try {
-        const res = await fetch("/api/auth", {
-          method: "POST",
-          headers: { "X-Telegram-Init-Data": tgInitData }
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          document.querySelector(".container").style.display = "none";
-          document.getElementById("lockMsg").textContent = err.detail || "Доступ только для подписчиков закрытого чата.";
-          document.getElementById("lockScreen").style.display = "block";
-        }
-      } catch {}
-    }
-    checkAccess();
-
     const themeBtn = document.getElementById("themeBtn");
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
@@ -992,6 +1222,8 @@
         legend: isLight ? "#0f172a" : "#e2e8f0",
       };
     }
+
+    // --- ГРАФИКИ ---
 
     function renderTargetChart(d) {
       const wrap = document.getElementById("targetChartWrap");
@@ -1167,6 +1399,8 @@
         }
       });
     }
+
+    // --- ОТРИСОВКА КАРТОЧЕК ---
 
     function renderCompany(d) {
       lastCompanyData = d;
@@ -1727,7 +1961,7 @@
 
     async function runCompany(tickerArg) {
       const raw = (tickerArg || searchInput.value || "").trim().toUpperCase();
-      if (!raw) return showError("Введите тикер компании, например NVDA, ASML.AS или KMGZ.");
+      if (!raw) return showError("Введите тикер компании, например NVDA, ASML.AS или KSPI.");
       searchInput.value = raw;
       dropdown.classList.remove("open");
       errorBox.style.display = "none";
