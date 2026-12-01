@@ -4,6 +4,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import sqlite3
 import threading
 import time
@@ -21,6 +22,16 @@ DB_PATH = Path(__file__).resolve().parent / "cache.db"
 # Ограничитель одновременных тяжёлых расчётов (защита от 502 / Out of Memory на 512 МБ)
 _HEAVY_SEM = threading.Semaphore(2)
 FULL_RESULT_TTL_SEC = 300  # 5 минут кэш готового ответа по тикеру
+
+_BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/128.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
 
 EXCHANGE_CURRENCY = {
     ".L": "GBP",
@@ -391,6 +402,39 @@ def _safe_num(val, digits=1):
         return None
 
 
+def _parse_float_str(s: str | None) -> float | None:
+    if not s:
+        return None
+    cleaned = re.sub(r"[^0-9.\-]", "", str(s).replace(",", ""))
+    if not cleaned or cleaned in ("-", ".", "-."):
+        return None
+    try:
+        v = float(cleaned)
+        return None if (math.isnan(v) or math.isinf(v)) else v
+    except Exception:
+        return None
+
+
+def _parse_abbrev_billions(s: str | None) -> float | None:
+    if not s:
+        return None
+    txt = str(s).strip().upper().replace(",", "").replace("$", "")
+    m = re.match(r"^(-?[\d.]+)\s*([TBMK])?$", txt)
+    if not m:
+        return None
+    num = float(m.group(1))
+    unit = m.group(2) or ""
+    if unit == "T":
+        return round(num * 1000.0, 2)
+    if unit == "B":
+        return round(num, 2)
+    if unit == "M":
+        return round(num / 1000.0, 2)
+    if unit == "K":
+        return round(num / 1e6, 4)
+    return round(num / 1e9, 2) if abs(num) > 1e6 else round(num, 2)
+
+
 def _fmt_split_ratio(val: float) -> str:
     if not val or val <= 0:
         return str(val)
@@ -422,6 +466,202 @@ def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | Non
     except Exception:
         pass
     return None
+
+
+def _parse_stockanalysis_forecast(html: str) -> dict:
+    """Извлекает целевые цены (Low/Avg/Median/High) и прогноз выручки/EPS со StockAnalysis."""
+    res = {}
+
+    # 1. Целевые цены из встроенного JS-объекта targets:{...}
+    pt = {}
+    m_obj = re.search(r'["\']?targets["\']?\s*:\s*\{([^}]{1,350})\}', html)
+    if m_obj:
+        blob = m_obj.group(1)
+        for key_out, pat in [
+            ("low", r'["\']?low["\']?\s*:\s*([\d.]+)'),
+            ("mean", r'["\']?(?:average|mean)["\']?\s*:\s*([\d.]+)'),
+            ("median", r'["\']?median["\']?\s*:\s*([\d.]+)'),
+            ("high", r'["\']?high["\']?\s*:\s*([\d.]+)'),
+        ]:
+            mm = re.search(pat, blob)
+            if mm:
+                val = _parse_float_str(mm.group(1))
+                if val and val > 0:
+                    pt[key_out] = round(val, 2)
+
+    # Запасной парсинг целевых цен из HTML-таблицы
+    if not pt.get("mean"):
+        for key_out, label in [
+            ("low", "Low"),
+            ("mean", "Average"),
+            ("median", "Median"),
+            ("high", "High"),
+        ]:
+            mm = re.search(
+                rf'>\s*{label}\s*</t[dh]>\s*<td[^>]*>(?:<[^>]+>)*\s*\$?([\d,.]+)',
+                html,
+                re.IGNORECASE,
+            )
+            if mm:
+                val = _parse_float_str(mm.group(1))
+                if val and val > 0:
+                    pt[key_out] = round(val, 2)
+
+    if pt.get("mean"):
+        res["price_targets"] = {
+            "low": pt.get("low"),
+            "mean": pt.get("mean"),
+            "median": pt.get("median") or pt.get("mean"),
+            "high": pt.get("high"),
+        }
+
+    # 2. Прогноз выручки и EPS из HTML-таблицы Financial Forecast
+    curr_y = datetime.now(timezone.utc).year
+    fin_fc = {}
+    for tbl_html in re.findall(r"<table[^>]*>(.*?)</table>", html, re.DOTALL | re.IGNORECASE):
+        rows_raw = re.findall(r"<tr[^>]*>(.*?)</tr>", tbl_html, re.DOTALL | re.IGNORECASE)
+        if len(rows_raw) < 3:
+            continue
+        parsed_rows = []
+        for r_html in rows_raw:
+            cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r_html, re.DOTALL | re.IGNORECASE)
+            clean_cells = [re.sub(r"<[^>]+>", "", c).strip() for c in cells]
+            if clean_cells:
+                parsed_rows.append(clean_cells)
+        if not parsed_rows:
+            continue
+
+        header = parsed_rows[0]
+        idx_curr = None
+        idx_next = None
+        for i, h in enumerate(header):
+            if str(curr_y) in h and idx_curr is None:
+                idx_curr = i
+            elif str(curr_y + 1) in h and idx_next is None:
+                idx_next = i
+
+        if idx_curr is None:
+            for i, h in enumerate(header):
+                hl = h.lower()
+                if "this year" in hl and idx_curr is None:
+                    idx_curr = i
+                elif "next year" in hl and idx_next is None:
+                    idx_next = i
+
+        if idx_curr is None:
+            continue
+
+        row_map = {}
+        for r in parsed_rows[1:]:
+            row_map[r[0].lower()] = r
+
+        def _cell(row_name_keys, col_i):
+            if col_i is None:
+                return None
+            for k in row_name_keys:
+                for rk, rv in row_map.items():
+                    if rk == k or rk.startswith(k):
+                        if col_i < len(rv):
+                            return rv[col_i]
+            return None
+
+        rev_c = _parse_abbrev_billions(_cell(["revenue"], idx_curr))
+        rev_c_g = _parse_float_str(_cell(["revenue growth"], idx_curr))
+        rev_n = _parse_abbrev_billions(_cell(["revenue"], idx_next))
+        rev_n_g = _parse_float_str(_cell(["revenue growth"], idx_next))
+
+        eps_c = _parse_float_str(_cell(["eps"], idx_curr))
+        eps_c_g = _parse_float_str(_cell(["eps growth"], idx_curr))
+        eps_n = _parse_float_str(_cell(["eps"], idx_next))
+        eps_n_g = _parse_float_str(_cell(["eps growth"], idx_next))
+
+        if rev_c is not None:
+            fin_fc["rev_curr_y"] = {"avg_b": rev_c, "growth_pct": round(rev_c_g, 1) if rev_c_g is not None else None}
+        if rev_n is not None:
+            fin_fc["rev_next_y"] = {"avg_b": rev_n, "growth_pct": round(rev_n_g, 1) if rev_n_g is not None else None}
+        if eps_c is not None:
+            fin_fc["eps_curr_y"] = {"avg": round(eps_c, 2), "growth_pct": round(eps_c_g, 1) if eps_c_g is not None else None}
+        if eps_n is not None:
+            fin_fc["eps_next_y"] = {"avg": round(eps_n, 2), "growth_pct": round(eps_n_g, 1) if eps_n_g is not None else None}
+
+        if fin_fc:
+            res["financial_forecast"] = fin_fc
+            break
+
+    return res
+
+
+def _fetch_forecast_fallback(symbol: str) -> dict:
+    """Резервный источник для вкладки «Прогноз» (StockAnalysis + Finviz), кэш 24 часа."""
+    cache_key = f"fc_fallback_v1:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=86400)
+    if cached is not None:
+        return cached
+
+    out = {}
+    # 1. StockAnalysis (целевые цены Low/Avg/Median/High + прогноз Revenue/EPS)
+    try:
+        sa_sym = symbol.lower().replace("-", ".")
+        resp = requests.get(
+            f"https://stockanalysis.com/stocks/{sa_sym}/forecast/",
+            headers=_BROWSER_HEADERS,
+            timeout=6,
+        )
+        if resp.ok and resp.text:
+            parsed = _parse_stockanalysis_forecast(resp.text)
+            out.update(parsed)
+    except Exception:
+        pass
+
+    # 2. Finviz (страховка по средней целевой цене, Forward P/E и PEG)
+    if not out.get("price_targets"):
+        try:
+            fv_sym = symbol.upper().replace(".", "-")
+            resp = requests.get(
+                f"https://finviz.com/quote.ashx?t={fv_sym}",
+                headers=_BROWSER_HEADERS,
+                timeout=6,
+            )
+            if resp.ok and resp.text:
+                html = resp.text
+                m_tp = re.search(
+                    r"Target Price</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
+                    html,
+                    re.IGNORECASE,
+                )
+                if m_tp:
+                    tp_val = _parse_float_str(m_tp.group(1))
+                    if tp_val and tp_val > 0:
+                        out["price_targets"] = {
+                            "low": None,
+                            "mean": round(tp_val, 2),
+                            "median": round(tp_val, 2),
+                            "high": None,
+                        }
+                m_fpe = re.search(
+                    r"Forward P/E</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
+                    html,
+                    re.IGNORECASE,
+                )
+                if m_fpe:
+                    fpe_v = _parse_float_str(m_fpe.group(1))
+                    if fpe_v and fpe_v > 0:
+                        out["forward_pe"] = round(fpe_v, 1)
+                m_peg = re.search(
+                    r">PEG</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
+                    html,
+                    re.IGNORECASE,
+                )
+                if m_peg:
+                    peg_v = _parse_float_str(m_peg.group(1))
+                    if peg_v and peg_v > 0:
+                        out["peg"] = round(peg_v, 2)
+        except Exception:
+            pass
+
+    if out:
+        _cache_set(cache_key, out)
+    return out
 
 
 def _fetch_yf_history(symbol: str) -> pd.DataFrame:
@@ -1504,13 +1744,23 @@ def _compute_company(display_ticker: str) -> dict:
         else deep.get("market_cap_b")
     )
 
+    # Резерв для вкладки «Прогноз» (StockAnalysis + Finviz), если Yahoo выдал 401/429
+    fin_fc = deep.get("financial_forecast") or {}
+    pt_raw = deep.get("price_targets")
+    fb = {}
+    if not is_foreign and (not pt_raw or not fin_fc):
+        fb = _fetch_forecast_fallback(t)
+        if not pt_raw and fb.get("price_targets"):
+            pt_raw = fb["price_targets"]
+        if not fin_fc and fb.get("financial_forecast"):
+            fin_fc = fb["financial_forecast"]
+
     pe_val = _safe_num(fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM") or deep.get("pe"), 1)
-    fpe_val = _safe_num(fh_metrics.get("forwardPE"), 1)
+    fpe_val = _safe_num(fh_metrics.get("forwardPE") or fb.get("forward_pe"), 1)
     pfcf_val = _safe_num(fh_metrics.get("pfcfShareTTM") or deep.get("p_fcf"), 1)
     eps_gr_5y = _safe_num(fh_metrics.get("epsGrowth5Y") or fh_metrics.get("epsGrowthTTMYoy"), 1)
 
-    peg_val = _safe_num(fh_metrics.get("pegTTM"), 2)
-    fin_fc = deep.get("financial_forecast") or {}
+    peg_val = _safe_num(fh_metrics.get("pegTTM") or fb.get("peg"), 2)
     if peg_val is None and fpe_val and fpe_val > 0:
         fc_eps_g = (fin_fc.get("eps_next_y") or {}).get("growth_pct") or eps_gr_5y
         if fc_eps_g and fc_eps_g > 2:
@@ -1579,7 +1829,7 @@ def _compute_company(display_ticker: str) -> dict:
             "graham_upside_pct": round(((gn / price) - 1) * 100, 1),
         }
 
-    pt = deep.get("price_targets")
+    pt = pt_raw
     if pt and pt.get("mean") and price > 0:
         pt = {
             **pt,
@@ -1654,7 +1904,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v1:{display_ticker}"
+    full_key = f"full_res_v2:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
@@ -1674,4 +1924,4 @@ def analyze_company(raw_ticker: str) -> dict:
 
 if __name__ == "__main__":
     res = analyze_company("NVDA")
-    print("OK:", res["name"], "| Price:", res["price"], "| News:", len(res["news"]))
+    print("OK:", res["name"], "| Price:", res["price"], "| Targets:", res["price_targets"])
