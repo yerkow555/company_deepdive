@@ -1552,6 +1552,77 @@ def _build_flags(
     return flags[:6]
 
 
+def _generate_ai_profile(
+    symbol: str,
+    name: str,
+    sector: str,
+    summary_en: str | None = None,
+) -> dict | None:
+    """Генерирует блок «О бизнесе и Moat» через Gemini API (кэш 30 дней)."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    cache_key = f"ai_profile_v1:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=30 * 86400)
+    if cached is not None:
+        return cached
+
+    context = f"Описание компании (EN): {summary_en[:650]}" if summary_en else ""
+    prompt = (
+        f"Ты финансовый аналитик. Составь краткую карточку на русском языке для компании "
+        f"{name} (тикер: {symbol}, сектор: {sector}). {context}\n"
+        "Верни строго JSON с тремя строковыми полями (по 1–2 ёмких предложения на поле, без воды и без инвестиционных рекомендаций):\n"
+        '{"business": "Суть бизнеса и главные источники выручки", '
+        '"moat": "Главное конкурентное преимущество (экономический ров)", '
+        '"risks": "Ключевые риски для бизнеса"}'
+    )
+
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 450,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    try:
+        resp = requests.post(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            json=payload,
+            timeout=6,
+        )
+        if not resp.ok:
+            return None
+        data = resp.json()
+        text = (
+            data.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+            .strip()
+        )
+        if not text:
+            return None
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
+        parsed = json.loads(text)
+        if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in ("business", "moat", "risks")):
+            profile = {
+                "business": parsed["business"].strip(),
+                "moat": parsed["moat"].strip(),
+                "risks": parsed["risks"].strip(),
+            }
+            _cache_set(cache_key, profile)
+            return profile
+    except Exception:
+        pass
+    return None
+
+
 # ---------------- Главная функция анализа (с очередью и 5-мин кэшем) ----------------
 
 def _compute_company(display_ticker: str) -> dict:
@@ -1858,6 +1929,8 @@ def _compute_company(display_ticker: str) -> dict:
     rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
     flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
     curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
+    if not curated_profile:
+        curated_profile = _generate_ai_profile(t, name, sector, yf_info.get("summary_en"))
 
     return {
         "ticker": display_ticker,
@@ -1904,7 +1977,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v2:{display_ticker}"
+    full_key = f"full_res_v3:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
@@ -1923,5 +1996,5 @@ def analyze_company(raw_ticker: str) -> dict:
 
 
 if __name__ == "__main__":
-    res = analyze_company("NVDA")
-    print("OK:", res["name"], "| Price:", res["price"], "| Targets:", res["price_targets"])
+    res = analyze_company("NFLX")
+    print("OK:", res["name"], "| Profile:", bool(res["profile"]), "| Targets:", res["price_targets"])
