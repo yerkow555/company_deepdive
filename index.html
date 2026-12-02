@@ -859,13 +859,6 @@
           </div>
         </div>
 
-        <div id="fairValWrap" style="display:none;">
-          <div class="section-head">
-            <div class="section-label">Справедливая цена (Fair Value) <button class="help-dot" onclick="openGuide('graham')">?</button></div>
-          </div>
-          <div id="fairValBlock" class="card"></div>
-        </div>
-
         <div class="section-head">
           <div class="section-label">Enterprise Valuation и Доходность <button class="help-dot" onclick="openGuide('ev')">?</button></div>
         </div>
@@ -1096,7 +1089,6 @@
       { id: "rd", title: "Расходы на R&D (% от выручки)", text: "Какую долю выручки компания вкладывает в исследования и разработку новых продуктов.", ex: "Для полупроводников, IT и фармы высокий R&D (10–25%) — это топливо будущего роста и защита Moat." },
       { id: "ev", title: "Enterprise Value (EV) и EV/EBITDA", text: "EV — реальная стоимость покупки бизнеса целиком (Капитализация + Долг − Кэш). EV/EBITDA честнее P/E, так как учитывает долги.", ex: "EV/EBITDA ниже 12–15x часто указывает на разумную оценку." },
       { id: "peg", title: "PEG Ratio (P/E к росту EPS)", text: "Делит P/E на ожидаемый темп роста прибыли. Показывает, оправдана ли высокая цена темпами роста.", ex: "Около 1.0 — справедливая цена за рост; ниже 1.0 — потенциально дёшево." },
-      { id: "graham", title: "Число Грэма (Graham Number)", text: "Консервативная формула справедливой цены: √(22.5 × EPS × Балансовая стоимость на акцию).", ex: "Лучше работает для стоимостных компаний и банков; у IT-гигантов цена почти всегда выше." },
       { id: "pe", title: "P/E (Цена / Прибыль)", text: "За сколько лет бизнес окупил бы свою стоимость при неизменной прибыли.", ex: "Всегда сравнивайте с ориентиром сектора." },
       { id: "fpe", title: "Forward P/E", text: "Отношение цены к прогнозной прибыли на ближайшие 12 месяцев.", ex: "Если заметно ниже текущего P/E — рынок ждёт роста прибыли." },
       { id: "pfcf", title: "P/FCF", text: "Отношение стоимости компании к реальным свободным деньгам после всех капзатрат.", ex: "Живые деньги (FCF) почти невозможно приукрасить отчётностью." },
@@ -1478,7 +1470,7 @@
       if (d.next_earnings && d.next_earnings.date) {
         const dl = d.next_earnings.days_left;
         const dlTxt = (dl !== null && dl >= 0) ? ` (через ${dl} дн.)` : "";
-        nePill.textContent = `📅 Ближайший отчёт: ${d.next_earnings.date}${dlTxt}`;
+        nePill.textContent = `📅 Приблизительная дата отчёта: ~${d.next_earnings.date}${dlTxt}`;
         nePill.style.display = "inline-flex";
       } else {
         nePill.style.display = "none";
@@ -1597,27 +1589,6 @@
         document.getElementById("dcfComment").textContent = d.reverse_dcf.comment;
       } else {
         dcfBox.style.display = "none";
-      }
-
-      const fvWrap = document.getElementById("fairValWrap");
-      if (d.fair_value && d.fair_value.graham_number) {
-        const up = d.fair_value.graham_upside_pct;
-        const cls = up >= 0 ? "c-green" : "c-amber";
-        fvWrap.style.display = "block";
-        document.getElementById("fairValBlock").innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-            <div>
-              <div style="font-size:12px;color:var(--muted);">Число Грэма (консервативный ориентир)</div>
-              <div style="font-size:22px;font-weight:800;margin-top:3px;">${esc(sign)}${d.fair_value.graham_number}</div>
-            </div>
-            <div class="stat-v ${cls}" style="font-size:15px;">${up >= 0 ? "+" : ""}${up}% к цене</div>
-          </div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">
-            Формула ориентирована на стоимостные компании (Value). У быстрорастущих IT-гигантов рыночная цена обычно значительно выше.
-          </div>
-        `;
-      } else {
-        fvWrap.style.display = "none";
       }
 
       document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? `${sign}${m.ev_b} млрд` : "—";
@@ -1994,7 +1965,7 @@
       }
 
       const descWrap = document.getElementById("descWrap");
-      const fullDesc = cp.summary_en || (d.profile && d.profile.business);
+      const fullDesc = cp.summary_ru || (d.profile && d.profile.business);
       if (fullDesc) {
         descWrap.style.display = "block";
         document.getElementById("descBlock").textContent = fullDesc;

@@ -694,7 +694,7 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
-    cache_key = f"yf_deep_v5:{symbol}"
+    cache_key = f"yf_deep_v6:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
@@ -944,11 +944,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             out["share_change"] = {"yoy_pct": sh_chg, "tag": sh_tag, "tone": sh_tone}
             out["buyback_yield"] = round(-sh_chg, 2)
 
-        if ni_0 and ni_0 > 0 and equity_0 and equity_0 > 0 and sh_0 and sh_0 > 0:
-            eps_val = ni_0 / sh_0
-            bvps_val = equity_0 / sh_0
-            out["graham_number"] = round(math.sqrt(22.5 * eps_val * bvps_val), 2)
-
         f_checks = []
         if ni_0 is not None:
             f_checks.append(1 if ni_0 > 0 else 0)
@@ -1087,7 +1082,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
 
                 c_info = {}
                 if info.get("longBusinessSummary"):
-                    c_info["summary_en"] = str(info["longBusinessSummary"])[:950]
+                    c_info["summary_en"] = str(info["longBusinessSummary"])[:1800]
                 if info.get("country"):
                     c_info["country"] = str(info["country"])
                 if info.get("city"):
@@ -1558,24 +1553,25 @@ def _generate_ai_profile(
     sector: str,
     summary_en: str | None = None,
 ) -> dict | None:
-    """Генерирует блок «О бизнесе и Moat» через Gemini API (кэш 30 дней)."""
+    """Генерирует блок «О бизнесе и Moat» + подробное описание на русском через Gemini API (кэш 30 дней)."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
 
-    cache_key = f"ai_profile_v1:{symbol}"
+    cache_key = f"ai_profile_v2:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=30 * 86400)
     if cached is not None:
         return cached
 
-    context = f"Описание компании (EN): {summary_en[:650]}" if summary_en else ""
+    context = f"Исходное описание компании (EN): {summary_en[:1600]}" if summary_en else ""
     prompt = (
-        f"Ты финансовый аналитик. Составь краткую карточку на русском языке для компании "
+        f"Ты финансовый аналитик. Составь карточку на русском языке для компании "
         f"{name} (тикер: {symbol}, сектор: {sector}). {context}\n"
-        "Верни строго JSON с тремя строковыми полями (по 1–2 ёмких предложения на поле, без воды и без инвестиционных рекомендаций):\n"
-        '{"business": "Суть бизнеса и главные источники выручки", '
-        '"moat": "Главное конкурентное преимущество (экономический ров)", '
-        '"risks": "Ключевые риски для бизнеса"}'
+        "Верни строго JSON с четырьмя строковыми полями (без воды и без инвестиционных рекомендаций):\n"
+        '{"business": "Суть бизнеса и главные источники выручки (1–2 предложения)", '
+        '"moat": "Главное конкурентное преимущество / экономический ров (1–2 предложения)", '
+        '"risks": "Ключевые риски для бизнеса (1–2 предложения)", '
+        '"summary_ru": "Подробное, связное описание бизнеса, сегментов и географии на русском языке (4–6 законченных предложений)"}'
     )
 
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
@@ -1584,7 +1580,7 @@ def _generate_ai_profile(
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.3,
-            "maxOutputTokens": 450,
+            "maxOutputTokens": 1200,
             "responseMimeType": "application/json",
         },
     }
@@ -1594,7 +1590,7 @@ def _generate_ai_profile(
             url,
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             json=payload,
-            timeout=6,
+            timeout=10,
         )
         if not resp.ok:
             return None
@@ -1615,9 +1611,62 @@ def _generate_ai_profile(
                 "business": parsed["business"].strip(),
                 "moat": parsed["moat"].strip(),
                 "risks": parsed["risks"].strip(),
+                "summary_ru": (parsed.get("summary_ru") or "").strip() or None,
             }
             _cache_set(cache_key, profile)
             return profile
+    except Exception:
+        pass
+    return None
+
+
+def _translate_summary_ru(symbol: str, name: str, summary_en: str | None) -> str | None:
+    """Переводит описание компании с Yahoo Finance на русский для базовых 25 тикеров (кэш 30 дней)."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or not summary_en:
+        return None
+
+    cache_key = f"ai_desc_ru_v1:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=30 * 86400)
+    if cached is not None:
+        return cached
+
+    prompt = (
+        f"Переведи и адаптируй на грамотный деловой русский язык описание компании {name} ({symbol}). "
+        "Сохрани все ключевые сегменты, продукты и географию. Верни только готовый текст из 4–6 законченных предложений без заголовков и вводных фраз:\n\n"
+        f"{summary_en[:1600]}"
+    )
+
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 900,
+        },
+    }
+
+    try:
+        resp = requests.post(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            json=payload,
+            timeout=10,
+        )
+        if not resp.ok:
+            return None
+        data = resp.json()
+        text = (
+            data.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+            .strip()
+        )
+        if text:
+            _cache_set(cache_key, text)
+            return text
     except Exception:
         pass
     return None
@@ -1697,7 +1746,7 @@ def _compute_company(display_ticker: str) -> dict:
                 "employees": None,
                 "city": "Алматы / Астана",
                 "executives": [],
-                "summary_en": None,
+                "summary_ru": None,
             },
             "splits": [],
             "share_stats": None,
@@ -1893,12 +1942,6 @@ def _compute_company(display_ticker: str) -> dict:
         health_scores["interest_coverage"] = metrics["interest_coverage"]
 
     fair_value = None
-    if deep.get("graham_number") and price > 0:
-        gn = deep["graham_number"]
-        fair_value = {
-            "graham_number": gn,
-            "graham_upside_pct": round(((gn / price) - 1) * 100, 1),
-        }
 
     pt = pt_raw
     if pt and pt.get("mean") and price > 0:
@@ -1912,6 +1955,26 @@ def _compute_company(display_ticker: str) -> dict:
         pt = None
 
     yf_info = deep.get("company_info") or {}
+    bal_sheet = deep.get("balance_sheet")
+    share_chg = deep.get("share_change")
+    scores = _score_company(metrics, sector)
+    rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
+    flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
+
+    curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
+    summary_ru = None
+    if not curated_profile:
+        ai_prof = _generate_ai_profile(t, name, sector, yf_info.get("summary_en"))
+        if ai_prof:
+            summary_ru = ai_prof.get("summary_ru")
+            curated_profile = {
+                "business": ai_prof["business"],
+                "moat": ai_prof["moat"],
+                "risks": ai_prof["risks"],
+            }
+    if not summary_ru and yf_info.get("summary_en"):
+        summary_ru = _translate_summary_ru(t, name, yf_info.get("summary_en"))
+
     company_profile = {
         "country": yf_info.get("country") or profile_fh.get("country"),
         "city": yf_info.get("city"),
@@ -1920,17 +1983,8 @@ def _compute_company(display_ticker: str) -> dict:
         "website": yf_info.get("website") or profile_fh.get("weburl"),
         "employees": yf_info.get("employees"),
         "executives": yf_info.get("executives", []),
-        "summary_en": yf_info.get("summary_en"),
+        "summary_ru": summary_ru,
     }
-
-    bal_sheet = deep.get("balance_sheet")
-    share_chg = deep.get("share_change")
-    scores = _score_company(metrics, sector)
-    rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
-    flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
-    curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
-    if not curated_profile:
-        curated_profile = _generate_ai_profile(t, name, sector, yf_info.get("summary_en"))
 
     return {
         "ticker": display_ticker,
@@ -1977,7 +2031,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v3:{display_ticker}"
+    full_key = f"full_res_v4:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
@@ -1996,5 +2050,5 @@ def analyze_company(raw_ticker: str) -> dict:
 
 
 if __name__ == "__main__":
-    res = analyze_company("NFLX")
-    print("OK:", res["name"], "| Profile:", bool(res["profile"]), "| Targets:", res["price_targets"])
+    res = analyze_company("UBER")
+    print("OK:", res["name"], "| Profile:", bool(res["profile"]), "| Desc RU:", bool(res["company_profile"]["summary_ru"]))
