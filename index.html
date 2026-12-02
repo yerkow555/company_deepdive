@@ -585,6 +585,7 @@
 (function () {
   var PAY_BOT_URL = 'https://t.me/paytenge_bot';
   var SESS_KEY = 'partner_sess_token';
+  var EDGE_KEY = 'partner_edge_token';
   var tg = window.Telegram && window.Telegram.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
 
@@ -602,6 +603,8 @@
   }
 
   function showLocked(title, desc, showPay, retryLabel, closeOnRetry) {
+    var shell = document.getElementById('appShell');
+    if (shell) shell.style.display = 'none';
     loadingEl.classList.add('tg-gate-hidden');
     lockedEl.classList.remove('tg-gate-hidden');
     titleEl.textContent = title;
@@ -612,6 +615,8 @@
   }
 
   function unlock() {
+    var shell = document.getElementById('appShell');
+    if (shell) shell.style.display = 'block';
     if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
   }
 
@@ -644,6 +649,9 @@
         if (data.sessionToken) {
           try { sessionStorage.setItem(SESS_KEY, data.sessionToken); } catch (_) {}
         }
+        if (data.edgeToken) {
+          try { sessionStorage.setItem(EDGE_KEY, data.edgeToken); } catch (_) {}
+        }
         unlock();
         return;
       }
@@ -658,7 +666,10 @@
           false
         );
       } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
-        try { sessionStorage.removeItem(SESS_KEY); } catch (_) {}
+        try {
+          sessionStorage.removeItem(SESS_KEY);
+          sessionStorage.removeItem(EDGE_KEY);
+        } catch (_) {}
         showLocked(
           'Сессия устарела',
           'Закройте это окно и откройте приложение заново через кнопку меню в боте.',
@@ -704,7 +715,7 @@
 </script>
 <!-- === КОНЕЦ БЛОКА ПРОВЕРКИ === -->
 
-  <div class="container">
+  <div class="container" id="appShell" style="display:none;">
     <div class="hero-banner">
       <div class="hero-left">
         <div class="hero-logo-wrap">
@@ -1180,6 +1191,15 @@
 
     const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
 
+    function getAuthHeaders() {
+      let edgeTok = "";
+      try { edgeTok = sessionStorage.getItem("partner_edge_token") || ""; } catch (_) {}
+      return {
+        "X-Telegram-Init-Data": tgInitData,
+        "X-Edge-Token": edgeTok
+      };
+    }
+
     const themeBtn = document.getElementById("themeBtn");
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
@@ -1241,7 +1261,6 @@
       wrap.style.display = "block";
       const c = chartThemeColors();
 
-      // Прореживаем 12 месяцев истории до ~24 точек
       const targetHistPts = 24;
       const step = Math.max(1, Math.floor(src.dates.length / targetHistPts));
       const hDates = [];
@@ -1255,7 +1274,6 @@
         hPrices.push(src.prices[src.prices.length - 1]);
       }
 
-      // 12 шагов вперёд (~1/3 ширины графика под 12-месячный прогноз)
       const fcSteps = 12;
       const fcLabels = Array.from({ length: fcSteps }, (_, i) => {
         if (i === 5) return "+6 мес";
@@ -1990,9 +2008,12 @@
       goBtn.textContent = "Ищем...";
       try {
         const resp = await fetch(`/api/company?ticker=${encodeURIComponent(raw)}`, {
-          headers: { "X-Telegram-Init-Data": tgInitData }
+          headers: getAuthHeaders()
         });
         const data = await resp.json();
+        if (resp.status === 401) {
+          throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
+        }
         if (!resp.ok) throw new Error(data.detail || "Не удалось загрузить данные по компании.");
         renderCompany(data);
       } catch (err) {
@@ -2011,8 +2032,9 @@
       timer = setTimeout(async () => {
         try {
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
-            headers: { "X-Telegram-Init-Data": tgInitData }
+            headers: getAuthHeaders()
           });
+          if (!res.ok) { dropdown.classList.remove("open"); return; }
           const data = await res.json();
           if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
           dropdown.innerHTML = data.results.map(x => `
