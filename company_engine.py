@@ -573,7 +573,7 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
-    cache_key = f"yf_deep_v7:{symbol}"
+    cache_key = f"yf_deep_v6:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
@@ -705,10 +705,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         ret_earn_0 = _val(bal, ["Retained Earnings"], 0)
 
         ocf_0 = _val(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], 0)
-        capex_0 = _val(cf, ["Capital Expenditure", "Purchase Of PPE"], 0)
         fcf_0 = _val(cf, ["Free Cash Flow"], 0)
-        if fcf_0 is None and ocf_0 is not None and capex_0 is not None:
-            fcf_0 = ocf_0 - abs(capex_0)
         div_paid_0 = _val(cf, ["Cash Dividends Paid", "Common Stock Dividend Paid"], 0)
 
         sh_0 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 0) or _val(
@@ -758,18 +755,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             ic = ebit_0 / abs(int_exp_0)
             if -500 <= ic <= 500:
                 out["interest_coverage"] = round(ic, 1)
-
-        # Net Debt / EBITDA и Cash Conversion (FCF / Чистая прибыль)
-        if ebitda_0 and ebitda_0 > 0 and (debt_0 is not None or cash_0 is not None):
-            net_debt_raw = (debt_0 or 0.0) - (cash_0 or 0.0)
-            nd_eb = net_debt_raw / ebitda_0
-            if -20 <= nd_eb <= 50:
-                out["net_debt_to_ebitda"] = round(nd_eb, 2)
-
-        if fcf_0 is not None and ni_0 and ni_0 > 0:
-            cc_val = (fcf_0 / ni_0) * 100
-            if -200 <= cc_val <= 500:
-                out["cash_conversion_pct"] = round(cc_val, 1)
 
         if cash_0 is not None or debt_0 is not None:
             cash_b = round(cash_0 / 1e9, 2) if cash_0 is not None else 0.0
@@ -1072,29 +1057,15 @@ def _fetch_next_earnings(symbol: str) -> dict | None:
     }
 
 
-def _fetch_peers_comparison(symbol: str, preferred_peers: list[str] | None = None) -> list[dict]:
-    """Сравнение с конкурентами: сначала реальные аналоги от Gemini, затем резерв Finnhub."""
-    candidates = []
-    seen = {symbol.upper()}
+def _fetch_peers_comparison(symbol: str) -> list[dict]:
+    peers_raw = _finnhub_get("/stock/peers", {"symbol": symbol}, ttl_sec=86400)
+    if not isinstance(peers_raw, list):
+        return []
 
-    if preferred_peers:
-        for p in preferred_peers:
-            sym = str(p).strip().upper()
-            if sym and sym not in seen and "." not in sym and len(sym) <= 6 and re.match(r"^[A-Z0-9\-]+$", sym):
-                candidates.append(sym)
-                seen.add(sym)
-
-    if len(candidates) < 3:
-        peers_raw = _finnhub_get("/stock/peers", {"symbol": symbol}, ttl_sec=86400)
-        if isinstance(peers_raw, list):
-            for p in peers_raw:
-                if isinstance(p, str):
-                    sym = p.strip().upper()
-                    if sym and sym not in seen and "." not in sym and len(sym) <= 6:
-                        candidates.append(sym)
-                        seen.add(sym)
-                        if len(candidates) >= 5:
-                            break
+    candidates = [
+        p for p in peers_raw
+        if isinstance(p, str) and p != symbol and "." not in p and len(p) <= 6
+    ][:3]
 
     out = []
     for p in candidates:
@@ -1109,8 +1080,6 @@ def _fetch_peers_comparison(symbol: str, preferred_peers: list[str] | None = Non
             "net_margin": _safe_num(fm.get("netProfitMarginTTM"), 1),
             "roe": _safe_num(fm.get("roeTTM"), 1),
         })
-        if len(out) >= 3:
-            break
     return out
 
 
@@ -1322,43 +1291,27 @@ def _calc_reverse_dcf(
     }
 
 
-def _score_company(
-    m: dict,
-    sector: str,
-    bal_sheet: dict | None = None,
-    piotroski: dict | None = None,
-) -> dict:
+def _score_company(m: dict, sector: str) -> dict:
     bench_pe = SECTOR_PE_BENCHMARK.get(sector, 20.0)
 
-    # 1. Оценка (комплекс: P/E к сектору + Forward P/E + P/FCF + PEG)
-    def _pe_pts(val: float) -> float:
-        r = val / bench_pe
-        if r <= 0.70:
-            return 9.0
-        if r <= 0.95:
-            return 7.5
-        if r <= 1.15:
-            return 6.0
-        if r <= 1.35:
-            return 4.2
-        if r <= 1.65:
-            return 2.8
-        return 1.8
-
-    v_pts = []
-    if m.get("pe") and m["pe"] > 0:
-        v_pts.append(_pe_pts(m["pe"]))
-    if m.get("forward_pe") and m["forward_pe"] > 0:
-        v_pts.append(_pe_pts(m["forward_pe"]))
-    if m.get("p_fcf") and m["p_fcf"] > 0:
+    val_score = 5.0
+    eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
+    if eff_pe and eff_pe > 0:
+        ratio = eff_pe / bench_pe
+        if ratio <= 0.70:
+            val_score = 9.0
+        elif ratio <= 0.95:
+            val_score = 7.5
+        elif ratio <= 1.25:
+            val_score = 6.0
+        elif ratio <= 1.70:
+            val_score = 4.0
+        else:
+            val_score = 2.5
+    elif m.get("p_fcf") and m["p_fcf"] > 0:
         pf = m["p_fcf"]
-        v_pts.append(8.5 if pf <= 15 else 7.0 if pf <= 22 else 5.0 if pf <= 30 else 3.2 if pf <= 42 else 2.0)
-    if m.get("peg") and m["peg"] > 0:
-        peg = m["peg"]
-        v_pts.append(9.0 if peg <= 1.0 else 7.5 if peg <= 1.5 else 5.5 if peg <= 2.1 else 3.2 if peg <= 2.8 else 2.0)
-    val_score = round(float(np.mean(v_pts)), 1) if v_pts else 5.0
+        val_score = 8.0 if pf <= 15 else 6.0 if pf <= 25 else 4.0 if pf <= 40 else 2.5
 
-    # 2. Темпы роста
     gr_score = 5.0
     rg = m.get("rev_growth")
     if rg is not None:
@@ -1366,16 +1319,13 @@ def _score_company(
             gr_score = 9.5
         elif rg >= 15:
             gr_score = 8.0
-        elif rg >= 10:
-            gr_score = 7.0
-        elif rg >= 5:
-            gr_score = 5.5
-        elif rg >= 0:
-            gr_score = 4.0
+        elif rg >= 8:
+            gr_score = 6.5
+        elif rg >= 2:
+            gr_score = 5.0
         else:
-            gr_score = 2.5
+            gr_score = 3.0
 
-    # 3. Качество бизнеса (ROIC, ROE, маржа прибыли и FCF)
     q_pts = []
     if m.get("roic") is not None:
         roic = m["roic"]
@@ -1386,44 +1336,15 @@ def _score_company(
     if m.get("net_margin") is not None:
         nm = m["net_margin"]
         q_pts.append(9.5 if nm >= 22 else 7.5 if nm >= 12 else 5.5 if nm >= 5 else 2.5)
-    if m.get("fcf_margin") is not None:
-        fm = m["fcf_margin"]
-        q_pts.append(9.0 if fm >= 20 else 7.5 if fm >= 12 else 5.5 if fm >= 5 else 3.0)
     qual_score = round(float(np.mean(q_pts)), 1) if q_pts else 5.5
 
-    # 4. Финансовое здоровье (Net Debt/EBITDA, Interest Coverage, Piotroski, Current Ratio)
     h_pts = []
-    nd_eb = m.get("net_debt_to_ebitda")
-    ic = m.get("interest_coverage")
-    if nd_eb is not None:
-        h_pts.append(9.5 if nd_eb <= 0 else 8.5 if nd_eb <= 1.0 else 7.0 if nd_eb <= 2.0 else 4.5 if nd_eb <= 3.5 else 2.0)
-    elif bal_sheet is not None:
-        h_pts.append(9.0 if bal_sheet.get("net_cash_b", 0) >= 0 else 6.0)
-
-    if ic is not None:
-        h_pts.append(9.5 if ic >= 15 else 8.0 if ic >= 8 else 6.0 if ic >= 4 else 4.0 if ic >= 2 else 2.0)
-
-    if piotroski and piotroski.get("max"):
-        p_val = (piotroski["score"] / piotroski["max"]) * 10.0
-        h_pts.append(float(np.clip(p_val, 2.0, 9.5)))
-
-    # Debt/Equity учитываем, только если нет Net Debt/EBITDA или нагрузка реально высокая (без ложного штрафа за байбэки)
-    if m.get("debt_to_equity") is not None and (nd_eb is None or nd_eb > 1.5):
+    if m.get("debt_to_equity") is not None:
         de = m["debt_to_equity"]
         h_pts.append(9.0 if de <= 0.4 else 7.5 if de <= 1.0 else 5.0 if de <= 2.0 else 2.5)
-
     if m.get("current_ratio") is not None:
         cr = m["current_ratio"]
-        strong_cf = (ic is not None and ic >= 10) or (m.get("fcf_margin") is not None and m["fcf_margin"] >= 15)
-        if cr >= 1.8:
-            h_pts.append(9.0)
-        elif cr >= 1.2:
-            h_pts.append(7.5)
-        elif cr >= 0.85 and strong_cf:
-            h_pts.append(6.5)
-        else:
-            h_pts.append(4.0)
-
+        h_pts.append(9.0 if cr >= 1.8 else 7.0 if cr >= 1.2 else 4.0)
     health_score = round(float(np.mean(h_pts)), 1) if h_pts else 6.0
 
     total = round((val_score + gr_score + qual_score + health_score) / 4, 1)
@@ -1445,113 +1366,64 @@ def _build_flags(
     bal_sheet: dict | None,
     share_chg: dict | None,
 ) -> list[dict]:
-    greens = []
-    risks = []
+    flags = []
 
     rg = m.get("rev_growth")
     gm = m.get("gross_margin")
-    nm = m.get("net_margin")
-    fcf_m = m.get("fcf_margin")
     roic = m.get("roic")
     roe = m.get("roe")
     de = m.get("debt_to_equity")
-    nd_eb = m.get("net_debt_to_ebitda")
-    ic = m.get("interest_coverage")
-    cc = m.get("cash_conversion_pct")
-    peg = m.get("peg")
     beta = m.get("beta")
     bench_pe = scores.get("sector_pe_benchmark", 20.0)
     eff_pe = m.get("pe") if (m.get("pe") and m["pe"] > 0) else m.get("forward_pe")
 
-    # Рост выручки
-    if rg is not None and rg >= 12:
+    if rg is not None and rg >= 20:
         extra = f" при валовой марже {gm}%" if gm and gm >= 45 else ""
-        greens.append({"type": "green", "text": f"Уверенный рост выручки (+{rg}% YoY){extra} — бизнес активно расширяется."})
+        flags.append({"type": "green", "text": f"Сильный рост выручки (+{rg}% YoY){extra} — бизнес активно расширяется."})
     elif rg is not None and rg < 0:
-        risks.append({"type": "red", "text": f"Выручка сокращается ({rg}% YoY) — важно проверить причины спада продаж."})
+        flags.append({"type": "red", "text": f"Выручка сокращается ({rg}% YoY) — важно проверить причины спада продаж."})
 
-    # Отдача на капитал и маржинальность
-    if roic is not None and roic >= 14:
-        greens.append({"type": "green", "text": f"Высокая отдача на капитал (ROIC {roic}%) — компания эффективно реинвестирует прибыль."})
-    elif roe is not None and roe >= 20:
-        greens.append({"type": "green", "text": f"Сильная рентабельность капитала (ROE {roe}%) — высокая эффективность бизнеса."})
+    if roic is not None and roic >= 18:
+        flags.append({"type": "green", "text": f"Выдающаяся отдача на капитал (ROIC {roic}%) — компания крайне эффективно реинвестирует прибыль."})
     elif roe is not None and roe < 0:
-        risks.append({"type": "red", "text": f"Отрицательная рентабельность капитала (ROE {roe}%) — бизнес убыточен по итогам года."})
+        flags.append({"type": "red", "text": f"Отрицательная рентабельность капитала (ROE {roe}%) — бизнес убыточен по итогам года."})
 
-    if fcf_m is not None and fcf_m >= 20:
-        greens.append({"type": "green", "text": f"Мощная генерация свободных денег: FCF Margin составляет {fcf_m}% от выручки."})
-    elif nm is not None and nm >= 20:
-        greens.append({"type": "green", "text": f"Высокая чистая маржинальность ({nm}%) — сильная ценовая власть на рынке."})
-
-    if cc is not None and cc < 60:
-        risks.append({"type": "yellow", "text": f"Низкая конверсия прибыли в живые деньги (Cash Conversion {cc}%) — часть прибыли остаётся на бумаге."})
-
-    # Баланс и долг
     if bal_sheet and bal_sheet.get("net_cash_b", 0) > 0:
-        greens.append({"type": "green", "text": f"Чистый кэш на балансе: денежная подушка ({bal_sheet['cash_b']} млрд) полностью покрывает весь долг ({bal_sheet['debt_b']} млрд)."})
-    elif ic is not None and ic >= 10 and (nd_eb is None or nd_eb <= 1.5):
-        greens.append({"type": "green", "text": f"Комфортное обслуживание долга: операционная прибыль покрывает проценты в {ic}x раз."})
+        flags.append({"type": "green", "text": f"Чистый кэш на балансе: денежная подушка ({bal_sheet['cash_b']} млрд) полностью покрывает весь долг ({bal_sheet['debt_b']} млрд)."})
+    elif de is not None and de >= 2.0:
+        flags.append({"type": "red", "text": f"Высокая долговая нагрузка (Debt/Equity {de}x) — повышенный риск при дорогих кредитах."})
 
-    if nd_eb is not None and nd_eb >= 3.5:
-        risks.append({"type": "red", "text": f"Высокая долговая нагрузка (Net Debt / EBITDA {nd_eb}x) — повышенный риск при высоких ставках."})
-    elif de is not None and de >= 2.0 and (nd_eb is None or nd_eb > 1.5):
-        risks.append({"type": "red", "text": f"Высокая долговая нагрузка (Debt/Equity {de}x) — повышенный риск при дорогих кредитах."})
-
-    # Байбэки / размытие
     if share_chg and share_chg.get("tone") == "good":
-        greens.append({"type": "green", "text": f"Компания выкупает собственные акции ({share_chg['yoy_pct']}% за год), увеличивая вашу долю в бизнесе."})
+        flags.append({"type": "green", "text": f"Компания выкупает собственные акции ({share_chg['yoy_pct']}% за год), увеличивая вашу долю в бизнесе."})
     elif share_chg and share_chg.get("tone") == "bad":
-        risks.append({"type": "yellow", "text": f"Размытие акционеров: число акций выросло на +{share_chg['yoy_pct']}% за год."})
+        flags.append({"type": "yellow", "text": f"Размытие акционеров: число акций выросло на +{share_chg['yoy_pct']}% за год."})
 
-    # Оценка и PEG
-    if eff_pe and eff_pe > bench_pe * 1.65:
-        risks.append({"type": "red", "text": f"Очень дорогая оценка ({eff_pe}x против ориентира сектора ~{bench_pe}x) — высокий риск коррекции при любом замедлении."})
-    elif eff_pe and eff_pe > bench_pe * 1.30:
-        risks.append({"type": "yellow", "text": f"Торгуется с премией к сектору ({eff_pe}x против ориентира ~{bench_pe}x) — рынок ждёт сильных отчётов."})
-    elif eff_pe and eff_pe <= bench_pe * 0.80:
-        greens.append({"type": "green", "text": f"Торгуется с дисконтом к сектору ({eff_pe}x против ~{bench_pe}x)."})
+    if eff_pe and eff_pe > bench_pe * 1.55:
+        flags.append({"type": "yellow", "text": f"Дорогая оценка ({eff_pe}x против ориентира сектора ~{bench_pe}x) — рынок ждёт безупречных отчётов."})
+    elif eff_pe and eff_pe <= bench_pe * 0.75:
+        flags.append({"type": "green", "text": f"Торгуется с дисконтом к сектору ({eff_pe}x против ~{bench_pe}x)."})
 
-    if peg is not None and peg >= 2.5:
-        risks.append({"type": "yellow", "text": f"Высокий PEG Ratio ({peg}) — текущая цена акции заметно опережает прогнозные темпы роста прибыли."})
-
-    # Квартальные отчёты (только по кварталам с реальными данными surprise_pct)
-    valid_earn = [e for e in earnings if e.get("surprise_pct") is not None]
-    if len(valid_earn) >= 3:
-        beats = sum(1 for e in valid_earn if e["surprise_pct"] >= 0)
-        if beats == len(valid_earn):
-            greens.append({"type": "green", "text": f"Компания побила прогнозы аналитиков по прибыли в {beats} последних кварталах подряд."})
+    if len(earnings) >= 3:
+        beats = sum(1 for e in earnings if e.get("surprise_pct") is not None and e["surprise_pct"] >= 0)
+        if beats == len(earnings):
+            flags.append({"type": "green", "text": f"Компания побила прогнозы аналитиков по прибыли в {beats} последних кварталах подряд."})
         elif beats <= 1:
-            risks.append({"type": "red", "text": f"Компания не дотянула до прогнозов Уолл-стрит в {len(valid_earn) - beats} из {len(valid_earn)} последних кварталов."})
+            flags.append({"type": "red", "text": "Компания регулярно не дотягивает до прогнозов Уолл-стрит по прибыли."})
 
-    # Волатильность и теханализ
     if beta is not None and beta >= 1.6:
-        risks.append({"type": "yellow", "text": f"Высокая волатильность (Бета {beta}) — акция реагирует на рынок значительно резче индекса."})
+        flags.append({"type": "yellow", "text": f"Высокая волатильность (Бета {beta}) — акция реагирует на рынок значительно резче индекса."})
 
     if tech:
         rsi = tech.get("rsi14")
         trend = tech.get("trend", "")
         if "Нисходящий" in trend:
-            risks.append({"type": "red", "text": "Технически в нисходящем тренде (ниже SMA 50 и SMA 200) — риск продолжения давления на цену."})
+            flags.append({"type": "red", "text": "Технически в нисходящем тренде (ниже SMA 50 и SMA 200) — риск продолжения давления на цену."})
         elif rsi is not None and rsi >= 72:
-            risks.append({"type": "yellow", "text": f"Акция локально перекуплена (RSI {rsi}) — повышен риск краткосрочного отката."})
+            flags.append({"type": "yellow", "text": f"Акция локально перекуплена (RSI {rsi}) — повышен риск краткосрочного отката."})
         elif rsi is not None and rsi <= 30:
-            risks.append({"type": "yellow", "text": f"Акция в зоне перепроданности (RSI {rsi}) — возможен технический отскок."})
-        elif "Уверенный восходящий" in trend:
-            greens.append({"type": "green", "text": "Уверенный восходящий тренд: цена держится выше скользящих средних SMA 50 и SMA 200."})
+            flags.append({"type": "yellow", "text": f"Акция в зоне перепроданности (RSI {rsi}) — возможен технический отскок."})
 
-    # Балансируем вывод (до 6 флагов: сначала до 3 сильных + до 3 рисков, затем добираем остаток)
-    selected_g = greens[:3]
-    selected_r = risks[:3]
-    rem = 6 - (len(selected_g) + len(selected_r))
-    if rem > 0:
-        if len(greens) > 3:
-            extra_g = greens[3:3 + rem]
-            selected_g.extend(extra_g)
-            rem -= len(extra_g)
-        if rem > 0 and len(risks) > 3:
-            selected_r.extend(risks[3:3 + rem])
-
-    return selected_g + selected_r
+    return flags[:6]
 
 
 def _generate_ai_profile(
@@ -1560,12 +1432,12 @@ def _generate_ai_profile(
     sector: str,
     summary_en: str | None = None,
 ) -> dict | None:
-    """Генерирует «О бизнесе и Moat», подробное описание и реальных конкурентов через Gemini (кэш 30 дней)."""
+    """Генерирует блок «О бизнесе и Moat» + подробное описание на русском через Gemini API (кэш 30 дней)."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
 
-    cache_key = f"ai_profile_v3:{symbol}"
+    cache_key = f"ai_profile_v2:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=30 * 86400)
     if cached is not None:
         return cached
@@ -1574,12 +1446,11 @@ def _generate_ai_profile(
     prompt = (
         f"Ты финансовый аналитик. Составь карточку на русском языке для компании "
         f"{name} (тикер: {symbol}, сектор: {sector}). {context}\n"
-        "Верни строго JSON с пятью полями (без воды и без инвестиционных рекомендаций):\n"
+        "Верни строго JSON с четырьмя строковыми полями (без воды и без инвестиционных рекомендаций):\n"
         '{"business": "Суть бизнеса и главные источники выручки (1–2 предложения)", '
         '"moat": "Главное конкурентное преимущество / экономический ров (1–2 предложения)", '
         '"risks": "Ключевые риски для бизнеса (1–2 предложения)", '
-        '"summary_ru": "Подробное, связное описание бизнеса, сегментов и географии на русском языке (4–6 законченных предложений)", '
-        '"peers": ["TICKER1", "TICKER2", "TICKER3"] (3–4 тикера главных реальных биржевых конкурентов сопоставимого масштаба на биржах США, без самого тикера компании)}'
+        '"summary_ru": "Подробное, связное описание бизнеса, сегментов и географии на русском языке (4–6 законченных предложений)"}'
     )
 
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
@@ -1615,19 +1486,11 @@ def _generate_ai_profile(
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
         parsed = json.loads(text)
         if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in ("business", "moat", "risks")):
-            raw_peers = parsed.get("peers")
-            clean_peers = []
-            if isinstance(raw_peers, list):
-                for p in raw_peers:
-                    sym = str(p).strip().upper()
-                    if sym and sym != symbol.upper() and "." not in sym and len(sym) <= 6 and re.match(r"^[A-Z0-9\-]+$", sym):
-                        clean_peers.append(sym)
             profile = {
                 "business": parsed["business"].strip(),
                 "moat": parsed["moat"].strip(),
                 "risks": parsed["risks"].strip(),
                 "summary_ru": (parsed.get("summary_ru") or "").strip() or None,
-                "peers": clean_peers[:4],
             }
             _cache_set(cache_key, profile)
             return profile
@@ -1723,13 +1586,10 @@ def _compute_company(display_ticker: str) -> dict:
             "ebitda_margin": None,
             "net_margin": loc["net_margin"],
             "fcf_margin": None,
-            "cash_conversion_pct": None,
-            "rule_of_40": None,
             "rd_pct": None,
             "tax_rate_pct": None,
             "rev_growth": loc["rev_growth"],
             "debt_to_equity": loc["debt_to_equity"],
-            "net_debt_to_ebitda": None,
             "current_ratio": None,
             "interest_coverage": None,
             "div_yield": loc["div_yield"],
@@ -1815,6 +1675,7 @@ def _compute_company(display_ticker: str) -> dict:
     analyst = None
     insiders = None
     next_earnings = None
+    peers = []
     news = []
 
     if not is_foreign:
@@ -1862,6 +1723,7 @@ def _compute_company(display_ticker: str) -> dict:
 
         insiders = _fetch_insiders(t)
         next_earnings = _fetch_next_earnings(t)
+        peers = _fetch_peers_comparison(t)
         news = _fetch_company_news(t)
 
     price = _safe_num(quote.get("c"), 2) if quote.get("c") else tech.get("price")
@@ -1880,26 +1742,6 @@ def _compute_company(display_ticker: str) -> dict:
         if profile_fh.get("marketCapitalization")
         else deep.get("market_cap_b")
     )
-
-    # Генерируем ИИ-профиль и список реальных конкурентов
-    yf_info = deep.get("company_info") or {}
-    curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
-    summary_ru = None
-    ai_peers = []
-    if not curated_profile:
-        ai_prof = _generate_ai_profile(t, name, sector, yf_info.get("summary_en"))
-        if ai_prof:
-            summary_ru = ai_prof.get("summary_ru")
-            ai_peers = ai_prof.get("peers") or []
-            curated_profile = {
-                "business": ai_prof["business"],
-                "moat": ai_prof["moat"],
-                "risks": ai_prof["risks"],
-            }
-    if not summary_ru and yf_info.get("summary_en"):
-        summary_ru = _translate_summary_ru(t, name, yf_info.get("summary_en"))
-
-    peers = _fetch_peers_comparison(t, ai_peers) if not is_foreign else []
 
     # Резерв для вкладки «Прогноз» (StockAnalysis + Finviz), если Yahoo выдал 401/429
     fin_fc = deep.get("financial_forecast") or {}
@@ -1933,15 +1775,6 @@ def _compute_company(display_ticker: str) -> dict:
         else div_yield
     )
 
-    rev_growth_val = _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or deep.get("rev_growth"), 1)
-    fcf_margin_val = _safe_num(deep.get("fcf_margin"), 1)
-    is_tech_like = any(k in sector.lower() for k in ("tech", "soft", "semi", "comm", "media"))
-    rule_of_40 = (
-        round(rev_growth_val + fcf_margin_val, 1)
-        if (is_tech_like and rev_growth_val is not None and fcf_margin_val is not None)
-        else None
-    )
-
     metrics = {
         "pe": pe_val,
         "forward_pe": fpe_val,
@@ -1963,14 +1796,11 @@ def _compute_company(display_ticker: str) -> dict:
         "op_margin": _safe_num(fh_metrics.get("operatingMarginTTM") or deep.get("op_margin"), 1),
         "ebitda_margin": deep.get("ebitda_margin"),
         "net_margin": _safe_num(fh_metrics.get("netProfitMarginTTM") or deep.get("net_margin"), 1),
-        "fcf_margin": fcf_margin_val,
-        "cash_conversion_pct": deep.get("cash_conversion_pct"),
-        "rule_of_40": rule_of_40,
+        "fcf_margin": _safe_num(deep.get("fcf_margin"), 1),
         "rd_pct": deep.get("rd_pct"),
         "tax_rate_pct": deep.get("tax_rate_pct"),
-        "rev_growth": rev_growth_val,
+        "rev_growth": _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or deep.get("rev_growth"), 1),
         "debt_to_equity": _safe_num(fh_metrics.get("totalDebt/totalEquityQuarterly") or deep.get("debt_to_equity"), 2),
-        "net_debt_to_ebitda": deep.get("net_debt_to_ebitda"),
         "current_ratio": _safe_num(fh_metrics.get("currentRatioQuarterly") or deep.get("current_ratio"), 2),
         "interest_coverage": deep.get("interest_coverage"),
         "div_yield": div_yield,
@@ -2003,11 +1833,26 @@ def _compute_company(display_ticker: str) -> dict:
     else:
         pt = None
 
+    yf_info = deep.get("company_info") or {}
     bal_sheet = deep.get("balance_sheet")
     share_chg = deep.get("share_change")
-    scores = _score_company(metrics, sector, bal_sheet=bal_sheet, piotroski=deep.get("piotroski"))
+    scores = _score_company(metrics, sector)
     rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
     flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
+
+    curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
+    summary_ru = None
+    if not curated_profile:
+        ai_prof = _generate_ai_profile(t, name, sector, yf_info.get("summary_en"))
+        if ai_prof:
+            summary_ru = ai_prof.get("summary_ru")
+            curated_profile = {
+                "business": ai_prof["business"],
+                "moat": ai_prof["moat"],
+                "risks": ai_prof["risks"],
+            }
+    if not summary_ru and yf_info.get("summary_en"):
+        summary_ru = _translate_summary_ru(t, name, yf_info.get("summary_en"))
 
     company_profile = {
         "country": yf_info.get("country") or profile_fh.get("country"),
@@ -2065,7 +1910,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v5:{display_ticker}"
+    full_key = f"full_res_v4:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
@@ -2084,5 +1929,5 @@ def analyze_company(raw_ticker: str) -> dict:
 
 
 if __name__ == "__main__":
-    res = analyze_company("AAPL")
-    print("OK:", res["name"], "| Scores:", res["scores"], "| Peers:", [p["ticker"] for p in res["peers"]])
+    res = analyze_company("UBER")
+    print("OK:", res["name"], "| Profile:", bool(res["profile"]), "| Desc RU:", bool(res["company_profile"]["summary_ru"]))
