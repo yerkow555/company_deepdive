@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Рентген компании — От тенге к миллионам</title>
+  <title>Рентген компании | От тенге к миллионам</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -79,21 +79,13 @@
       padding: 6px 10px; font-size: 13px; cursor: pointer; flex-shrink: 0;
     }
 
-    .section-head {
-      display: flex; align-items: center; justify-content: space-between;
-      margin: 14px 2px 8px; gap: 8px;
-    }
-    .section-label {
-      font-size: 11.5px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.7px; color: var(--muted);
-    }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 8px; gap: 8px; }
+    .section-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
     .guide-pill {
       background: rgba(56, 189, 248, 0.13);
       border: 1px solid rgba(56, 189, 248, 0.3);
-      color: var(--cyan);
-      font-size: 11.5px; font-weight: 700;
-      padding: 4px 10px; border-radius: 99px;
-      cursor: pointer; white-space: nowrap;
+      color: var(--cyan); font-size: 11.5px; font-weight: 700;
+      padding: 4px 10px; border-radius: 99px; cursor: pointer; white-space: nowrap;
     }
     .help-dot {
       display: inline-flex; align-items: center; justify-content: center;
@@ -104,27 +96,19 @@
       cursor: pointer; margin-left: 5px; vertical-align: middle;
     }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 15px;
-      margin-bottom: 12px;
-    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 12px; }
 
     .search-wrap { position: relative; margin-bottom: 10px; }
     .search-row { display: flex; gap: 8px; }
     .input {
       width: 100%; background: var(--input); border: 1px solid var(--border);
-      border-radius: 12px; padding: 11px 13px; color: var(--text);
-      font-size: 15px; outline: none;
+      border-radius: 12px; padding: 11px 13px; color: var(--text); font-size: 15px; outline: none;
     }
     .input:focus { border-color: var(--cyan); }
     .btn-go {
       background: linear-gradient(120deg, #0ea5e9, #14b8a6);
       border: none; border-radius: 12px; padding: 0 16px;
-      color: #03151a; font-weight: 800; font-size: 14px; cursor: pointer;
-      white-space: nowrap;
+      color: #03151a; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap;
     }
     .btn-go:disabled { opacity: 0.55; cursor: wait; }
 
@@ -137,8 +121,7 @@
     .dropdown.open { display: block; }
     .drop-item {
       padding: 10px 13px; display: flex; justify-content: space-between;
-      align-items: center; gap: 10px; cursor: pointer;
-      border-bottom: 1px solid var(--border);
+      align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid var(--border);
     }
     .drop-item:last-child { border-bottom: none; }
     .drop-item:hover { background: var(--surface-2); }
@@ -164,10 +147,7 @@
 
     .company-hero {
       background: linear-gradient(145deg, #102432 0%, #0d3a49 100%);
-      color: #f8fafc;
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 12px;
+      color: #f8fafc; border-radius: 18px; padding: 16px; margin-bottom: 12px;
       border: 1px solid rgba(56, 189, 248, 0.25);
     }
     .ch-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
@@ -188,91 +168,53 @@
     .range-track { position: relative; height: 7px; background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
     .range-dot {
       position: absolute; top: 50%; transform: translate(-50%, -50%);
-      width: 13px; height: 13px; border-radius: 50%;
-      background: var(--gold); border: 2px solid #092c36;
+      width: 13px; height: 13px; border-radius: 50%; background: var(--gold); border: 2px solid #092c36;
     }
 
     .next-earn-pill {
-      margin-top: 11px;
-      display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(245, 192, 74, 0.16);
-      border: 1px solid rgba(245, 192, 74, 0.35);
-      color: #fde68a; font-size: 11.5px; font-weight: 700;
-      padding: 4px 10px; border-radius: 99px;
+      margin-top: 11px; display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(245, 192, 74, 0.16); border: 1px solid rgba(245, 192, 74, 0.35);
+      color: #fde68a; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
     }
 
     .tabs-bar {
-      display: flex;
-      gap: 5px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 5px;
-      margin-bottom: 12px;
-      position: sticky;
-      top: 6px;
-      z-index: 25;
+      display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 5px; margin-bottom: 12px; position: sticky; top: 6px; z-index: 25;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
     }
     .tabs-bar::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 1 0 auto;
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 8px 10px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.18s;
-      white-space: nowrap;
+      flex: 1 0 auto; background: transparent; border: none; color: var(--muted);
+      font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 10px;
+      cursor: pointer; transition: all 0.18s; white-space: nowrap;
     }
-    .tab-btn.active {
-      background: linear-gradient(120deg, #0ea5e9, #14b8a6);
-      color: #03151a;
-    }
+    .tab-btn.active { background: linear-gradient(120deg, #0ea5e9, #14b8a6); color: #03151a; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
     .tf-bar { display: flex; gap: 6px; margin-bottom: 10px; }
     .tf-btn {
       flex: 1; background: var(--input); border: 1px solid var(--border);
-      color: var(--muted); font-size: 11.5px; font-weight: 700;
-      padding: 6px 4px; border-radius: 9px; cursor: pointer;
+      color: var(--muted); font-size: 11.5px; font-weight: 700; padding: 6px 4px; border-radius: 9px; cursor: pointer;
     }
-    .tf-btn.active {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: var(--cyan);
-      color: var(--cyan);
-    }
+    .tf-btn.active { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: var(--cyan); }
 
     .note-box {
       background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.28);
-      border-radius: 12px; padding: 10px 12px; font-size: 12.5px;
-      color: var(--text); margin-bottom: 12px;
+      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--text); margin-bottom: 12px;
     }
 
     .moat-item {
-      padding: 10px 12px;
-      background: var(--input);
-      border-radius: 12px;
-      border-left: 3px solid var(--cyan);
-      margin-bottom: 8px;
-      font-size: 13px;
+      padding: 10px 12px; background: var(--input); border-radius: 12px;
+      border-left: 3px solid var(--cyan); margin-bottom: 8px; font-size: 13px;
     }
     .moat-item:last-child { margin-bottom: 0; }
     .moat-item.m-moat { border-left-color: var(--green); }
     .moat-item.m-risk { border-left-color: var(--amber); }
     .moat-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
 
-    .flag-row {
-      display: flex; align-items: flex-start; gap: 9px;
-      padding: 8px 0; border-bottom: 1px solid var(--border);
-      font-size: 13px;
-    }
+    .flag-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
     .flag-row:last-child { border-bottom: none; padding-bottom: 0; }
     .flag-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
     .flag-dot.green { background: var(--green); }
@@ -288,33 +230,21 @@
     .score-fill { height: 100%; border-radius: 99px; }
 
     .health-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .health-box {
-      background: var(--input); border: 1px solid var(--border);
-      border-radius: 13px; padding: 11px 12px;
-    }
+    .health-box { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 11px 12px; }
     .hb-k { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
     .hb-v { font-size: 20px; font-weight: 800; margin-top: 5px; }
     .hb-s { font-size: 11px; font-weight: 700; margin-top: 3px; }
 
     .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
-    .kpi-mini {
-      background: var(--input); border: 1px solid var(--border);
-      border-radius: 13px; padding: 11px 12px;
-    }
+    .kpi-mini { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 11px 12px; }
     .km-title { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
     .km-val { font-size: 20px; font-weight: 800; margin-top: 5px; }
     .km-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    .dcf-box {
-      background: var(--input); border-left: 3px solid var(--cyan);
-      border-radius: 12px; padding: 11px 13px; font-size: 13px;
-    }
+    .dcf-box { background: var(--input); border-left: 3px solid var(--cyan); border-radius: 12px; padding: 11px 13px; font-size: 13px; }
     .dcf-val { font-size: 16.5px; font-weight: 800; color: var(--cyan); margin: 3px 0 5px; }
 
-    .stat-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8.5px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px;
-    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8.5px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px; }
     .stat-row:last-child { border-bottom: none; padding-bottom: 0; }
     .stat-k { color: var(--muted); }
     .stat-v { font-weight: 700; text-align: right; white-space: nowrap; }
@@ -323,10 +253,7 @@
     .chart-box-tall { position: relative; height: 215px; width: 100%; margin-bottom: 12px; }
 
     .target-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    .target-cell {
-      background: var(--input); border: 1px solid var(--border);
-      border-radius: 11px; padding: 9px 8px; text-align: center;
-    }
+    .target-cell { background: var(--input); border: 1px solid var(--border); border-radius: 11px; padding: 9px 8px; text-align: center; }
     .target-cell.mid { border-color: var(--border-strong); }
     .tg-k { font-size: 11px; color: var(--muted); }
     .tg-v { font-size: 16px; font-weight: 800; margin-top: 3px; }
@@ -340,10 +267,7 @@
     .ab-sell { background: var(--red); }
     .analyst-legend { display: flex; justify-content: space-between; font-size: 12px; }
 
-    .earn-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px;
-    }
+    .earn-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
     .earn-row:last-child { border-bottom: none; padding-bottom: 0; }
     .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
     .pill.good { background: rgba(34, 197, 94, 0.16); color: var(--green); }
@@ -352,24 +276,15 @@
 
     .table-scroll { overflow-x: auto; }
     .peer-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .peer-table th {
-      text-align: right; color: var(--muted); font-weight: 600; font-size: 11px;
-      padding: 0 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap;
-    }
+    .peer-table th { text-align: right; color: var(--muted); font-weight: 600; font-size: 11px; padding: 0 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     .peer-table th:first-child { text-align: left; }
-    .peer-table td {
-      text-align: right; padding: 8.5px 5px; border-bottom: 1px solid var(--border);
-      font-weight: 600; white-space: nowrap;
-    }
+    .peer-table td { text-align: right; padding: 8.5px 5px; border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
     .peer-table td:first-child { text-align: left; font-weight: 800; }
     .peer-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
     .peer-row-cur { background: rgba(56, 189, 248, 0.08); }
     .peer-link { color: var(--cyan); cursor: pointer; text-decoration: underline; }
 
-    .news-item {
-      display: block; text-decoration: none; color: inherit;
-      padding: 9px 0; border-bottom: 1px solid var(--border);
-    }
+    .news-item { display: block; text-decoration: none; color: inherit; padding: 9px 0; border-bottom: 1px solid var(--border); }
     .news-item:last-child { border-bottom: none; padding-bottom: 0; }
     .news-title { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text); }
     .news-item:hover .news-title { color: var(--cyan); }
@@ -381,10 +296,7 @@
     .exec-title { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
     .tech-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .tech-cell {
-      background: var(--input); border: 1px solid var(--border);
-      border-radius: 11px; padding: 9px 11px;
-    }
+    .tech-cell { background: var(--input); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
     .tc-k { font-size: 11px; color: var(--muted); }
     .tc-v { font-size: 13.5px; font-weight: 700; margin-top: 3px; }
     .tc-s { font-size: 11px; color: var(--muted); margin-top: 2px; }
@@ -395,44 +307,26 @@
     .c-red { color: var(--red); }
 
     .disclaimer-box {
-      margin-top: 18px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 13px;
-      font-size: 11.5px;
-      color: var(--muted);
-      line-height: 1.5;
+      margin-top: 18px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 13px; font-size: 11.5px; color: var(--muted); line-height: 1.5;
     }
     .disclaimer-box strong { color: var(--text); }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
-      display: none; align-items: flex-end; justify-content: center;
-      z-index: 100; padding: 12px;
+      display: none; align-items: flex-end; justify-content: center; z-index: 100; padding: 12px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-sheet {
-      width: 100%; max-width: 460px; max-height: 84vh;
-      background: var(--card); border: 1px solid var(--border-strong);
-      border-radius: 20px; display: flex; flex-direction: column;
-      overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      width: 100%; max-width: 460px; max-height: 84vh; background: var(--card);
+      border: 1px solid var(--border-strong); border-radius: 20px; display: flex;
+      flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
-    .modal-header {
-      padding: 14px 16px; border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    }
+    .modal-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .modal-title { font-size: 15.5px; font-weight: 800; }
-    .modal-close {
-      background: var(--surface-2); border: 1px solid var(--border);
-      color: var(--text); width: 30px; height: 30px; border-radius: 50%;
-      font-size: 18px; cursor: pointer;
-    }
+    .modal-close { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
     .modal-body { padding: 14px 16px 20px; overflow-y: auto; }
-    .guide-card {
-      background: var(--input); border: 1px solid var(--border);
-      border-radius: 13px; padding: 12px 13px; margin-bottom: 10px;
-    }
+    .guide-card { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 12px 13px; margin-bottom: 10px; }
     .guide-card:last-child { margin-bottom: 0; }
     .guide-card.focused { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
     .g-title { font-size: 14px; font-weight: 800; color: var(--cyan); margin-bottom: 5px; }
@@ -445,116 +339,45 @@
 <style>
   #tgAuthGate, #tgAuthGate * { box-sizing: border-box; }
   #tgAuthGate {
-    position: fixed;
-    inset: 0;
-    z-index: 999999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+    position: fixed; inset: 0; z-index: 999999; display: flex;
+    align-items: center; justify-content: center; padding: 20px;
     background: var(--tg-theme-secondary-bg-color, #f1f5f7);
     color: var(--tg-theme-text-color, #12232b);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   .tg-gate-card {
-    width: 100%;
-    max-width: 390px;
-    background: var(--tg-theme-bg-color, #ffffff);
-    border: 1px solid rgba(12, 138, 158, 0.18);
-    border-radius: 20px;
-    padding: 24px 20px;
-    text-align: center;
-    box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
+    width: 100%; max-width: 390px; background: var(--tg-theme-bg-color, #ffffff);
+    border: 1px solid rgba(12, 138, 158, 0.18); border-radius: 20px; padding: 24px 20px;
+    text-align: center; box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
   }
   .tg-gate-logo {
-    width: 64px;
-    height: 64px;
-    margin: 0 auto 14px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: #0a3647;
-    border: 2px solid #f4be37;
-    color: #f4be37;
-    font-size: 28px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; overflow: hidden;
+    background: #0a3647; border: 2px solid #f4be37; color: #f4be37; font-size: 28px;
+    font-weight: 800; display: flex; align-items: center; justify-content: center;
   }
-  .tg-gate-logo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transform: scale(1.06);
-    display: block;
-  }
-  .tg-gate-brand {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: #0c8a9e;
-    margin-bottom: 6px;
-  }
-  .tg-gate-title {
-    font-size: 18px;
-    font-weight: 800;
-    margin: 0 0 8px;
-    line-height: 1.25;
-  }
-  .tg-gate-desc {
-    font-size: 13px;
-    color: var(--tg-theme-hint-color, #64748b);
-    margin: 0 0 18px;
-    line-height: 1.45;
-  }
+  .tg-gate-logo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); display: block; }
+  .tg-gate-brand { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #0c8a9e; margin-bottom: 6px; }
+  .tg-gate-title { font-size: 18px; font-weight: 800; margin: 0 0 8px; line-height: 1.25; }
+  .tg-gate-desc { font-size: 13px; color: var(--tg-theme-hint-color, #64748b); margin: 0 0 18px; line-height: 1.45; }
   .tg-gate-spinner {
-    width: 32px;
-    height: 32px;
-    margin: 6px auto 14px;
-    border: 3px solid rgba(12, 138, 158, 0.2);
-    border-top-color: #0c8a9e;
-    border-radius: 50%;
-    animation: tgGateSpin 0.8s linear infinite;
+    width: 32px; height: 32px; margin: 6px auto 14px;
+    border: 3px solid rgba(12, 138, 158, 0.2); border-top-color: #0c8a9e;
+    border-radius: 50%; animation: tgGateSpin 0.8s linear infinite;
   }
   @keyframes tgGateSpin { to { transform: rotate(360deg); } }
   .tg-gate-btn {
-    width: 100%;
-    border: none;
-    border-radius: 12px;
-    padding: 13px 16px;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    display: block;
-    text-decoration: none;
+    width: 100%; border: none; border-radius: 12px; padding: 13px 16px;
+    font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+    display: block; text-decoration: none;
   }
-  .tg-gate-btn-primary {
-    background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%);
-    color: #ffffff;
-    margin-bottom: 9px;
-  }
-  .tg-gate-btn-secondary {
-    background: rgba(12, 138, 158, 0.1);
-    border: 1px solid rgba(12, 138, 158, 0.35);
-    color: #0c8a9e;
-  }
+  .tg-gate-btn-primary { background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%); color: #ffffff; margin-bottom: 9px; }
+  .tg-gate-btn-secondary { background: rgba(12, 138, 158, 0.1); border: 1px solid rgba(12, 138, 158, 0.35); color: #0c8a9e; }
   .tg-gate-hidden { display: none !important; }
   @media (prefers-color-scheme: dark) {
-    #tgAuthGate {
-      background: var(--tg-theme-secondary-bg-color, #0f171c);
-      color: var(--tg-theme-text-color, #f1f5f9);
-    }
-    .tg-gate-card {
-      background: var(--tg-theme-bg-color, #162229);
-      border-color: rgba(255, 255, 255, 0.12);
-    }
+    #tgAuthGate { background: var(--tg-theme-secondary-bg-color, #0f171c); color: var(--tg-theme-text-color, #f1f5f9); }
+    .tg-gate-card { background: var(--tg-theme-bg-color, #162229); border-color: rgba(255, 255, 255, 0.12); }
     .tg-gate-brand, .tg-gate-btn-secondary { color: #22b8cf; }
-    .tg-gate-btn-secondary {
-      background: rgba(34, 184, 207, 0.14);
-      border-color: rgba(34, 184, 207, 0.4);
-    }
+    .tg-gate-btn-secondary { background: rgba(34, 184, 207, 0.14); border-color: rgba(34, 184, 207, 0.4); }
   }
 </style>
 
@@ -576,7 +399,7 @@
       <h2 class="tg-gate-title" id="tgGateTitle">Доступ по подписке</h2>
       <p class="tg-gate-desc" id="tgGateDesc">Это приложение доступно участникам закрытого сообщества «От тенге к миллионам».</p>
       <button type="button" class="tg-gate-btn tg-gate-btn-primary" id="tgGatePayBtn">Оформить подписку в @paytenge_bot</button>
-      <button type="button" class="tg-gate-btn tg-gate-btn-secondary" id="tgGateRetryBtn">Я уже подписан — проверить</button>
+      <button type="button" class="tg-gate-btn tg-gate-btn-secondary" id="tgGateRetryBtn">Я уже подписан, проверить</button>
     </div>
   </div>
 </div>
@@ -662,7 +485,7 @@
           'Доступ по подписке',
           'Инструмент доступен подписчикам закрытого канала «От тенге к миллионам». После оплаты вернитесь сюда и нажмите проверку.',
           true,
-          'Я уже подписан — проверить',
+          'Я уже подписан, проверить',
           false
         );
       } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
@@ -759,24 +582,24 @@
       <div class="company-hero">
         <div class="ch-top">
           <div>
-            <div id="cName" class="ch-name">—</div>
-            <div id="cMeta" class="ch-meta">—</div>
+            <div id="cName" class="ch-name">-</div>
+            <div id="cMeta" class="ch-meta">-</div>
           </div>
-          <span id="cMarket" class="ch-badge">—</span>
+          <span id="cMarket" class="ch-badge">-</span>
         </div>
 
         <div id="priceRow" class="ch-price-row">
-          <div id="cPrice" class="ch-price">—</div>
-          <div id="cChg" class="ch-chg up">—</div>
+          <div id="cPrice" class="ch-price">-</div>
+          <div id="cChg" class="ch-chg up">-</div>
         </div>
 
         <div id="nextEarnPill" class="next-earn-pill" style="display:none;"></div>
 
         <div id="rangeWrap" class="range-wrap" style="display:none;">
           <div class="range-labels">
-            <span id="rLow">52W Мин: —</span>
+            <span id="rLow">52W Мин: -</span>
             <span>Диапазон за год</span>
-            <span id="rHigh">52W Макс: —</span>
+            <span id="rHigh">52W Макс: -</span>
           </div>
           <div class="range-track">
             <div id="rDot" class="range-dot" style="left:50%;"></div>
@@ -802,9 +625,9 @@
             <div class="section-label">О бизнесе и Moat <button class="help-dot" onclick="openGuide('moat')">?</button></div>
           </div>
           <div class="card">
-            <div class="moat-item"><div class="moat-lbl c-cyan">Суть бизнеса</div><div id="pBusiness">—</div></div>
-            <div class="moat-item m-moat"><div class="moat-lbl c-green">Главный ров (Moat)</div><div id="pMoat">—</div></div>
-            <div class="moat-item m-risk"><div class="moat-lbl c-amber">Ключевые риски</div><div id="pRisks">—</div></div>
+            <div class="moat-item"><div class="moat-lbl c-cyan">Суть бизнеса</div><div id="pBusiness">-</div></div>
+            <div class="moat-item m-moat"><div class="moat-lbl c-green">Главный ров (Moat)</div><div id="pMoat">-</div></div>
+            <div class="moat-item m-risk"><div class="moat-lbl c-amber">Ключевые риски</div><div id="pRisks">-</div></div>
           </div>
         </div>
 
@@ -820,9 +643,9 @@
           <div class="score-head">
             <div>
               <div style="font-size:13px;color:var(--muted);">Итоговый балл компании</div>
-              <div id="scoreSummary" style="font-size:12px;color:var(--muted);margin-top:2px;">Ориентир P/E сектора: —</div>
+              <div id="scoreSummary" style="font-size:12px;color:var(--muted);margin-top:2px;">Ориентир P/E сектора: -</div>
             </div>
-            <div id="scoreTotal" class="score-total">— / 10</div>
+            <div id="scoreTotal" class="score-total">- / 10</div>
           </div>
           <div id="scoreBars"></div>
         </div>
@@ -840,23 +663,23 @@
           <div class="kpi-grid">
             <div class="kpi-mini">
               <div class="km-title"><span>P/E (TTM)</span><button class="help-dot" onclick="openGuide('pe')">?</button></div>
-              <div id="mPe" class="km-val">—</div>
-              <div id="mPeBench" class="km-sub">Сектор: —</div>
+              <div id="mPe" class="km-val">-</div>
+              <div id="mPeBench" class="km-sub">Сектор: -</div>
             </div>
             <div class="kpi-mini">
               <div class="km-title"><span>Forward P/E</span><button class="help-dot" onclick="openGuide('fpe')">?</button></div>
-              <div id="mFpe" class="km-val">—</div>
-              <div class="km-sub">прогноз на год</div>
+              <div id="mFpe" class="km-val">-</div>
+              <div class="km-sub">на след. год</div>
             </div>
             <div class="kpi-mini">
-              <div class="km-title"><span>P/FCF</span><button class="help-dot" onclick="openGuide('pfcf')">?</button></div>
-              <div id="mPfcf" class="km-val">—</div>
+              <div class="km-title"><span>P/FCF (TTM)</span><button class="help-dot" onclick="openGuide('pfcf')">?</button></div>
+              <div id="mPfcf" class="km-val">-</div>
               <div class="km-sub">к своб. деньгам</div>
             </div>
             <div class="kpi-mini">
               <div class="km-title"><span>PEG Ratio</span><button class="help-dot" onclick="openGuide('peg')">?</button></div>
-              <div id="mPeg" class="km-val">—</div>
-              <div class="km-sub">P/E к росту EPS</div>
+              <div id="mPeg" class="km-val">-</div>
+              <div class="km-sub">Forward P/E к росту EPS</div>
             </div>
           </div>
 
@@ -864,9 +687,9 @@
             <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--cyan);">
               Обратный DCF <button class="help-dot" onclick="openGuide('dcf')">?</button>
             </div>
-            <div id="dcfVal" class="dcf-val">—</div>
+            <div id="dcfVal" class="dcf-val">-</div>
             <div id="dcfBasis" style="font-size:11px;color:var(--muted);margin-bottom:4px;"></div>
-            <div id="dcfComment" style="color:var(--muted);">—</div>
+            <div id="dcfComment" style="color:var(--muted);">-</div>
           </div>
         </div>
 
@@ -874,14 +697,14 @@
           <div class="section-label">Enterprise Valuation и Доходность <button class="help-dot" onclick="openGuide('ev')">?</button></div>
         </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Enterprise Value (EV)</span><span id="mEv" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">EV / EBITDA</span><span id="mEvEbitda" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">EV / Sales</span><span id="mEvSales" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">EV / FCF</span><span id="mEvFcf" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">P/S (Цена / Выручка)</span><span id="mPs" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">P/B (Цена / Капитал) <button class="help-dot" onclick="openGuide('pb')">?</button></span><span id="mPb" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Earnings Yield (доходность прибыли)</span><span id="mEy" class="stat-v c-cyan">—</span></div>
-          <div class="stat-row"><span class="stat-k">FCF Yield (доходность своб. потока)</span><span id="mFcfy" class="stat-v c-green">—</span></div>
+          <div class="stat-row"><span class="stat-k">Enterprise Value (EV)</span><span id="mEv" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">EV / EBITDA</span><span id="mEvEbitda" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">EV / Sales</span><span id="mEvSales" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">EV / FCF</span><span id="mEvFcf" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">P/S (Цена / Выручка)</span><span id="mPs" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">P/B (Цена / Капитал) <button class="help-dot" onclick="openGuide('pb')">?</button></span><span id="mPb" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Earnings Yield (доходность прибыли)</span><span id="mEy" class="stat-v c-cyan">-</span></div>
+          <div class="stat-row"><span class="stat-k">FCF Yield (доходность своб. потока)</span><span id="mFcfy" class="stat-v c-green">-</span></div>
         </div>
       </div>
 
@@ -921,7 +744,7 @@
       <!-- 4. ФИНАНСЫ -->
       <div id="tab-finance" class="tab-pane">
         <div id="finChartWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Выручка и Чистая прибыль (4 года, млрд)</div></div>
+          <div class="section-head"><div class="section-label">Выручка и Чистая прибыль (4 года + TTM, млрд)</div></div>
           <div class="card">
             <div class="chart-box"><canvas id="finChartCanvas"></canvas></div>
             <div id="finTableWrap" class="table-scroll" style="margin-top:12px;"></div>
@@ -930,7 +753,7 @@
 
         <div id="cfChartWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Cash Flow & CapEx (4 года, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
+            <div class="section-label">Cash Flow & CapEx (4 года + TTM, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
           </div>
           <div class="card">
             <div class="chart-box"><canvas id="cfChartCanvas"></canvas></div>
@@ -939,7 +762,7 @@
 
         <div id="cashDebtWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Баланс: Кэш vs Долг (4 года, млрд) <button class="help-dot" onclick="openGuide('cash_debt')">?</button></div>
+            <div class="section-label">Баланс: Кэш vs Долг (млрд) <button class="help-dot" onclick="openGuide('cash_debt')">?</button></div>
           </div>
           <div class="card">
             <div id="cashDebtHeader"></div>
@@ -950,34 +773,36 @@
           </div>
         </div>
 
-        <div class="section-head"><div class="section-label">Эффективность и маржинальность</div></div>
+        <div class="section-head">
+          <div class="section-label">Эффективность и маржинальность (<span id="finPeriodLbl">TTM</span>)</div>
+        </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Отдача на капитал (ROIC) <button class="help-dot" onclick="openGuide('roic')">?</button></span><span id="mRoic" class="stat-v c-cyan">—</span></div>
-          <div class="stat-row"><span class="stat-k">Рентабельность капитала (ROE) <button class="help-dot" onclick="openGuide('roe')">?</button></span><span id="mRoe" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Рентабельность активов (ROA) <button class="help-dot" onclick="openGuide('roa_roce')">?</button></span><span id="mRoa" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Отдача на занятый капитал (ROCE)</span><span id="mRoce" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Рост выручки (YoY) <button class="help-dot" onclick="openGuide('growth')">?</button></span><span id="mRevGrowth" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Валовая маржа (Gross) <button class="help-dot" onclick="openGuide('margins')">?</button></span><span id="mGross" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Операционная маржа (EBIT)</span><span id="mOp" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">—</span></div>
+          <div class="stat-row"><span class="stat-k">Отдача на капитал (ROIC) <button class="help-dot" onclick="openGuide('roic')">?</button></span><span id="mRoic" class="stat-v c-cyan">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рентабельность капитала (ROE) <button class="help-dot" onclick="openGuide('roe')">?</button></span><span id="mRoe" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рентабельность активов (ROA) <button class="help-dot" onclick="openGuide('roa_roce')">?</button></span><span id="mRoa" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Отдача на занятый капитал (ROCE)</span><span id="mRoce" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рост выручки (YoY) <button class="help-dot" onclick="openGuide('growth')">?</button></span><span id="mRevGrowth" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Валовая маржа (Gross) <button class="help-dot" onclick="openGuide('margins')">?</button></span><span id="mGross" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Операционная маржа (EBIT)</span><span id="mOp" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">-</span></div>
         </div>
 
         <div class="section-head">
           <div class="section-label">Дивиденды и Доходность акционера <button class="help-dot" onclick="openGuide('shareholder_yield')">?</button></div>
         </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Дивидендная доходность</span><span id="mDiv" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Payout Ratio (от чистой прибыли)</span><span id="mPayout" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">FCF Payout Ratio (от своб. денег)</span><span id="mFcfPayout" class="stat-v">—</span></div>
-          <div id="shareRow" class="stat-row" style="display:none;"><span class="stat-k">Байбэки / Размытие (YoY) <button class="help-dot" onclick="openGuide('buybacks')">?</button></span><span id="mShares" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Buyback Yield</span><span id="mBuybackY" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield" class="stat-v c-cyan">—</span></div>
+          <div class="stat-row"><span class="stat-k">Дивидендная доходность</span><span id="mDiv" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Payout Ratio (от чистой прибыли)</span><span id="mPayout" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">FCF Payout Ratio (от своб. денег)</span><span id="mFcfPayout" class="stat-v">-</span></div>
+          <div id="shareRow" class="stat-row" style="display:none;"><span class="stat-k">Байбэки / Размытие (YoY) <button class="help-dot" onclick="openGuide('buybacks')">?</button></span><span id="mShares" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Buyback Yield</span><span id="mBuybackY" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield" class="stat-v c-cyan">-</span></div>
         </div>
       </div>
 
@@ -999,7 +824,7 @@
 
         <div id="insidersWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Сделки инсайдеров (6 мес.) <button class="help-dot" onclick="openGuide('insiders')">?</button></div>
+            <div class="section-label">Рыночные сделки инсайдеров (12 мес.) <button class="help-dot" onclick="openGuide('insiders')">?</button></div>
           </div>
           <div id="insidersBlock" class="card"></div>
         </div>
@@ -1020,24 +845,24 @@
             </div>
             <div class="tech-mini-grid">
               <div class="tech-cell">
-                <div class="tc-k">Тренд (SMA 50 / 200)</div>
-                <div id="tTrend" class="tc-v">—</div>
-                <div id="tSma" class="tc-s">—</div>
+                <div class="tc-k">Тренд (SMA 50 / 200 дн.)</div>
+                <div id="tTrend" class="tc-v">-</div>
+                <div id="tSma" class="tc-s">-</div>
               </div>
               <div class="tech-cell">
                 <div class="tc-k">RSI (14)</div>
-                <div id="tRsi" class="tc-v">—</div>
-                <div id="tRsiTag" class="tc-s">—</div>
+                <div id="tRsi" class="tc-v">-</div>
+                <div id="tRsiTag" class="tc-s">-</div>
               </div>
               <div class="tech-cell">
                 <div class="tc-k">Импульс (MACD)</div>
-                <div id="tMacd" class="tc-v">—</div>
+                <div id="tMacd" class="tc-v">-</div>
                 <div class="tc-s">краткосрочный сигнал</div>
               </div>
               <div class="tech-cell">
                 <div class="tc-k">Изменение за 52W</div>
-                <div id="tChg52" class="tc-v">—</div>
-                <div id="tVol20" class="tc-s">—</div>
+                <div id="tChg52" class="tc-v">-</div>
+                <div id="tVol20" class="tc-s">-</div>
               </div>
             </div>
           </div>
@@ -1093,33 +918,33 @@
   <script>
     const GUIDE_ITEMS = [
       { id: "moat", title: "Экономический ров (Moat)", text: "Устойчивое конкурентное преимущество, защищающее прибыль компании от конкурентов (экосистема, бренд, монополия, высокие издержки переключения).", ex: "Пример: экосистема CUDA у NVIDIA или монополия на литографию у ASML." },
-      { id: "scores", title: "Скоринг по 4 столпам (1–10)", text: "Быстрая сводка по 4 осям: Оценка (к сектору), Рост выручки, Качество бизнеса (ROIC, ROE, маржа) и Финансовое здоровье.", ex: "Ориентир: 7.5+ — сильный профиль; 5.0–7.4 — норма; ниже 5.0 — слабые места." },
-      { id: "piotroski", title: "Piotroski F-Score (0–9)", text: "9 критериев финансового здоровья: прибыльность, живой денежный поток, снижение долга, рост маржи и отсутствие размытия.", ex: "Ориентир: 7–9 — крепкий бизнес; 4–6 — норма; 0–3 — тревожный сигнал." },
-      { id: "altman", title: "Altman Z-Score (риск банкротства)", text: "Оценка финансовой устойчивости по 5 параметрам баланса и прибыли (не применяется для банков).", ex: "Выше 3.0 — безопасная зона; 1.8–3.0 — серая зона; ниже 1.8 — зона риска." },
-      { id: "cf_capex", title: "Cash Flow & CapEx (OCF, CapEx и FCF)", text: "Operating Cash Flow (синий) — сколько живых денег принёс бизнес. CapEx (оранжевый вниз) — сколько ушло на заводы, серверы и оборудование. Разница — Free Cash Flow (зелёная линия), реальные свободные деньги.", ex: "Идеально, когда зелёная линия FCF стабильно растёт вместе с операционным потоком." },
-      { id: "rd", title: "Расходы на R&D (% от выручки)", text: "Какую долю выручки компания вкладывает в исследования и разработку новых продуктов.", ex: "Для полупроводников, IT и фармы высокий R&D (10–25%) — это топливо будущего роста и защита Moat." },
-      { id: "ev", title: "Enterprise Value (EV) и EV/EBITDA", text: "EV — реальная стоимость покупки бизнеса целиком (Капитализация + Долг − Кэш). EV/EBITDA честнее P/E, так как учитывает долги.", ex: "EV/EBITDA ниже 12–15x часто указывает на разумную оценку." },
-      { id: "peg", title: "PEG Ratio (P/E к росту EPS)", text: "Делит P/E на ожидаемый темп роста прибыли. Показывает, оправдана ли высокая цена темпами роста.", ex: "Около 1.0 — справедливая цена за рост; ниже 1.0 — потенциально дёшево." },
-      { id: "pe", title: "P/E (Цена / Прибыль)", text: "За сколько лет бизнес окупил бы свою стоимость при неизменной прибыли.", ex: "Всегда сравнивайте с ориентиром сектора." },
-      { id: "fpe", title: "Forward P/E", text: "Отношение цены к прогнозной прибыли на ближайшие 12 месяцев.", ex: "Если заметно ниже текущего P/E — рынок ждёт роста прибыли." },
-      { id: "pfcf", title: "P/FCF", text: "Отношение стоимости компании к реальным свободным деньгам после всех капзатрат.", ex: "Живые деньги (FCF) почти невозможно приукрасить отчётностью." },
-      { id: "pb", title: "P/B (Цена / Капитал)", text: "Сколько вы платите за $1 чистых активов компании. Ключевой мультипликатор для банков.", ex: "Для банков P/B 0.8–1.5 — здоровый ориентир." },
-      { id: "dcf", title: "Обратный DCF", text: "Какой среднегодовой рост прибыли на 5 лет рынок УЖЕ заложил в цену акции.", ex: "Если заложено +28% в год, а бизнес растёт на 12% — ожидания завышены." },
-      { id: "roic", title: "ROIC (Отдача на инвестированный капитал)", text: "Сколько % операционной прибыли бизнес зарабатывает на весь вложенный капитал (свой и заёмный).", ex: "Стабильный ROIC выше 15% — признак выдающегося бизнеса." },
-      { id: "roa_roce", title: "ROA и ROCE", text: "ROA показывает прибыль на все активы компании; ROCE — операционную прибыль на долгосрочный занятый капитал.", ex: "Чем выше ROA (8%+) и ROCE (15%+), тем эффективнее работают активы." },
-      { id: "cash_debt", title: "Кэш против Долга (4 года)", text: "Синие столбцы вверх — денежная подушка; оранжевые вниз — общий долг; линия — Чистый кэш (Кэш минус Долг).", ex: "Если линия выше нуля («Чистый кэш»), компания может погасить все долги в любой момент." },
-      { id: "shareholder_yield", title: "Shareholder Yield и Payout Ratio", text: "Shareholder Yield = Дивидендная доходность + Buyback Yield (общий возврат капитала акционерам). Payout Ratio показывает долю прибыли/FCF на дивиденды.", ex: "Безопасный FCF Payout — ниже 70%." },
-      { id: "buybacks", title: "Байбэки vs Размытие", text: "Сокращает компания число акций (выкуп) или печатает новые (размывая вашу долю).", ex: "Минус по числу акций — плюс для инвестора." },
-      { id: "growth", title: "Рост выручки (YoY)", text: "Рост продаж за последние 12 месяцев.", ex: "Выше 15% — быстрый рост; ниже 0% — спад." },
-      { id: "roe", title: "ROE", text: "Чистая прибыль на собственный капитал акционеров.", ex: "15%+ — сильный уровень эффективности." },
-      { id: "margins", title: "Маржинальность (Gross / EBIT / EBITDA / Net)", text: "Какая доля выручки остаётся на каждом этапе до чистой прибыли.", ex: "Высокая валовая маржа (50%+) — признак сильного продукта." },
-      { id: "debt", title: "Долг / Капитал (Debt / Equity)", text: "Соотношение заёмных средств к собственному капиталу.", ex: "Ниже 0.5 — крепкий баланс; выше 2.0 — высокий риск." },
-      { id: "cr", title: "Ликвидность (Current Ratio)", text: "Во сколько раз краткосрочные активы превышают обязательства на ближайший год.", ex: "Выше 1.5 — комфортный запас прочности." },
-      { id: "peers", title: "Конкуренты (Peers)", text: "Сравнение мультипликаторов, роста и маржи с аналогами в секторе. На тикер можно нажать.", ex: "Помогает отличить норму индустрии от перегрева акции." },
-      { id: "short_interest", title: "Шорт-интерес (Short % of Float)", text: "Какая доля свободно обращающихся акций продана в шорт. Days to Cover — сколько дней торгов нужно шортистам, чтобы закрыть позиции.", ex: "До 3–5% — норма; выше 15–20% — сильный скепсис или риск шорт-сквиза." },
-      { id: "insiders", title: "Сделки инсайдеров (MSPR)", text: "Покупки и продажи акций руководством за последние 6 месяцев.", ex: "Крупные покупки топ-менеджеров на свои деньги — сильный позитивный сигнал." },
+      { id: "scores", title: "Скоринг по 4 столпам (1-10)", text: "Многофакторная сводка по 4 осям: Оценка (Forward P/E, PEG, EV/EBITDA, FCF Yield), Рост (факт TTM и прогноз на след. год), Качество (ROIC, маржа, Piotroski) и Финансовое здоровье (Чистый кэш, Interest Coverage, Altman Z).", ex: "Ориентир: 7.5+ сильный профиль, 5.0-7.4 норма, ниже 5.0 есть слабые места." },
+      { id: "piotroski", title: "Piotroski F-Score (0-9)", text: "9 критериев финансового здоровья: прибыльность, живой денежный поток, снижение долга, рост маржи и отсутствие размытия.", ex: "Ориентир: 7-9 крепкий бизнес, 4-6 норма, 0-3 тревожный сигнал." },
+      { id: "altman", title: "Altman Z-Score (риск банкротства)", text: "Оценка финансовой устойчивости по 5 параметрам баланса и прибыли (не применяется для банков).", ex: "Выше 3.0 безопасная зона, 1.8-3.0 серая зона, ниже 1.8 зона риска." },
+      { id: "cf_capex", title: "Cash Flow & CapEx (OCF, CapEx и FCF)", text: "Operating Cash Flow (синий): сколько живых денег принёс бизнес. CapEx (оранжевый вниз): затраты на заводы, серверы и оборудование. Free Cash Flow (зелёная линия): реальные свободные деньги.", ex: "Идеально, когда зелёная линия FCF стабильно растёт вместе с операционным потоком." },
+      { id: "rd", title: "Расходы на R&D (% от выручки)", text: "Какую долю выручки компания вкладывает в исследования и разработку новых продуктов.", ex: "Для полупроводников, IT и фармы высокий R&D (10-25%) служит топливом будущего роста и защитой Moat." },
+      { id: "ev", title: "Enterprise Value (EV) и EV/EBITDA", text: "EV показывает реальную стоимость покупки бизнеса целиком (Капитализация + Долг - Кэш). EV/EBITDA точнее обычного P/E, так как учитывает долги.", ex: "EV/EBITDA ниже 12-15x часто указывает на разумную оценку." },
+      { id: "peg", title: "PEG Ratio (Forward P/E к росту EPS)", text: "Делит прогнозный P/E на ожидаемый темп роста прибыли. Показывает, оправдана ли текущая цена темпами роста.", ex: "Около 1.0 справедливая цена за рост, ниже 1.0 потенциально дёшево." },
+      { id: "pe", title: "P/E (Цена / Прибыль TTM)", text: "За сколько лет бизнес окупил бы свою стоимость при неизменной прибыли за последние 12 месяцев.", ex: "Всегда сравнивайте с ориентиром сектора." },
+      { id: "fpe", title: "Forward P/E", text: "Отношение текущей цены к прогнозной прибыли (EPS) на следующий финансовый год.", ex: "Если заметно ниже текущего P/E, рынок ждёт сильного роста прибыли." },
+      { id: "pfcf", title: "P/FCF (TTM)", text: "Отношение стоимости компании к реальным свободным деньгам за последние 12 месяцев после всех капзатрат.", ex: "Живые деньги (FCF) почти невозможно приукрасить отчётностью." },
+      { id: "pb", title: "P/B (Цена / Капитал)", text: "Сколько вы платите за $1 чистых активов компании. Ключевой мультипликатор для банков.", ex: "Для банков P/B 0.8-1.5 считается здоровым ориентиром." },
+      { id: "dcf", title: "Обратный DCF", text: "Какой среднегодовой рост прибыли на 5 лет рынок уже заложил в цену акции (при базовой доходности 10% годовых).", ex: "Если заложено +28% в год, а бизнес растёт на 12%, ожидания завышены." },
+      { id: "roic", title: "ROIC (Отдача на инвестированный капитал)", text: "Сколько % операционной прибыли бизнес зарабатывает на весь вложенный капитал (свой и заёмный).", ex: "Стабильный ROIC выше 15% считается признаком выдающегося бизнеса." },
+      { id: "roa_roce", title: "ROA и ROCE", text: "ROA показывает прибыль на все активы компании, ROCE показывает операционную прибыль на долгосрочный занятый капитал.", ex: "Чем выше ROA (8%+) и ROCE (15%+), тем эффективнее работают активы." },
+      { id: "cash_debt", title: "Кэш против Долга (4 года + тек. квартал)", text: "Зелёные столбцы вверх: денежная подушка. Красные вниз: общий долг. Жёлтая линия: Чистый кэш (Кэш минус Долг).", ex: "Если линия выше нуля («Чистый кэш»), компания способна погасить все долги в любой момент." },
+      { id: "shareholder_yield", title: "Shareholder Yield и Payout Ratio", text: "Shareholder Yield = Дивидендная доходность + Buyback Yield (общий возврат капитала акционерам). Payout Ratio показывает долю прибыли/FCF на дивиденды.", ex: "Безопасный FCF Payout обычно ниже 70%." },
+      { id: "buybacks", title: "Байбэки vs Размытие", text: "Показывает, сокращает компания число акций (выкуп) или печатает новые (размывая вашу долю).", ex: "Снижение числа акций играет в плюс для инвестора." },
+      { id: "growth", title: "Рост выручки (YoY)", text: "Рост продаж за последние 12 месяцев.", ex: "Выше 15% быстрый рост, ниже 0% спад." },
+      { id: "roe", title: "ROE", text: "Чистая прибыль на собственный капитал акционеров.", ex: "15%+ говорит о сильном уровне эффективности." },
+      { id: "margins", title: "Маржинальность (Gross / EBIT / EBITDA / Net)", text: "Какая доля выручки остаётся на каждом этапе до чистой прибыли.", ex: "Высокая валовая маржа (50%+) говорит о сильном продукте." },
+      { id: "debt", title: "Долг / Капитал (Debt / Equity)", text: "Соотношение заёмных средств к собственному капиталу по последнему квартальному балансу.", ex: "Ниже 0.5 крепкий баланс, выше 2.0 повышенный риск." },
+      { id: "cr", title: "Ликвидность (Current Ratio)", text: "Во сколько раз краткосрочные активы превышают обязательства на ближайший год.", ex: "Выше 1.5 означает комфортный запас прочности." },
+      { id: "peers", title: "Конкуренты (Peers)", text: "Сравнение мультипликаторов, роста и маржи с прямыми аналогами в секторе. На тикер можно нажать.", ex: "Помогает отличить норму индустрии от перегрева акции." },
+      { id: "short_interest", title: "Шорт-интерес (Short % of Float)", text: "Какая доля свободно обращающихся акций продана в шорт. Days to Cover показывает, сколько дней торгов нужно шортистам для закрытия позиций.", ex: "До 3-5% норма, выше 15-20% сильный скепсис или риск шорт-сквиза." },
+      { id: "insiders", title: "Рыночные сделки инсайдеров (12 мес.)", text: "Только реальные покупки (код P) и продажи (код S) акций руководством на открытом рынке за последний год. Бесплатные пакеты акций (RSU) и опционы исключены.", ex: "Крупные покупки топ-менеджеров на свои деньги считаются сильным позитивным сигналом." },
       { id: "splits", title: "Сплиты акций (Stock Splits)", text: "Дробление акций (10:1 снижает цену в 10 раз и увеличивает число акций в 10 раз). Капитализация не меняется.", ex: "Обратный сплит (1:10) часто бывает у проблемных компаний." },
-      { id: "tech", title: "График цены и теханализ", text: "Переключайте периоды 1М/6М/1Г/5Л. SMA 50/200 показывают тренд; RSI(14) — перекупленность (>70) или перепроданность (<30); MACD — импульс.", ex: "Помогает не покупать сильный бизнес на локальном пике." }
+      { id: "tech", title: "График цены и теханализ", text: "Переключайте периоды 1М/6М/1Г/5Л. Дневные SMA 50/200 показывают тренд, RSI(14) перекупленность (>70) или перепроданность (<30), MACD импульс.", ex: "Помогает не покупать сильный бизнес на локальном пике." }
     ];
 
     let charts = { target: null, fin: null, cf: null, cd: null, price: null };
@@ -1150,21 +975,15 @@
 
     function switchTab(tabId) {
       currentTab = tabId;
-      document.querySelectorAll(".tab-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.tab === tabId);
-      });
-      document.querySelectorAll(".tab-pane").forEach(p => {
-        p.classList.toggle("active", p.id === "tab-" + tabId);
-      });
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabId));
       requestAnimationFrame(() => renderChartsForTab(tabId));
     }
 
     function setPriceTf(tf) {
       currentPriceTf = tf;
       document.querySelectorAll(".tf-btn").forEach(b => b.classList.toggle("active", b.dataset.tf === tf));
-      if (lastCompanyData && currentTab === "market") {
-        renderPriceChart(lastCompanyData, tf);
-      }
+      if (lastCompanyData && currentTab === "market") renderPriceChart(lastCompanyData, tf);
     }
 
     function openGuide(focusId) {
@@ -1272,7 +1091,7 @@
     }
 
     function fmt(val, suffix = "", digits = 1) {
-      if (val === null || val === undefined) return "—";
+      if (val === null || val === undefined) return "-";
       const num = Number(val);
       return (Number.isInteger(num) && digits === 0 ? num : num.toFixed(digits)) + suffix;
     }
@@ -1584,10 +1403,10 @@
       document.getElementById("scoreTotal").textContent = `${sc.total} / 10`;
       document.getElementById("scoreSummary").textContent = `Ориентир P/E для «${d.sector}»: ~${sc.sector_pe_benchmark}x`;
       const pillars = [
-        ["Оценка (дёшево / дорого)", sc.valuation],
-        ["Темпы роста", sc.growth],
-        ["Качество бизнеса (ROIC, маржа)", sc.quality],
-        ["Финансовое здоровье", sc.health],
+        ["Оценка (F.P/E, PEG, EV/EBITDA, FCF)", sc.valuation],
+        ["Темпы роста (факт и прогноз)", sc.growth],
+        ["Качество бизнеса (ROIC, маржа, F-Score)", sc.quality],
+        ["Финансовое здоровье (баланс, Z-Score)", sc.health],
       ];
       document.getElementById("scoreBars").innerHTML = pillars.map(([lbl, val]) => `
         <div class="score-row">
@@ -1656,7 +1475,7 @@
         dcfBox.style.display = "none";
       }
 
-      document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? `${sign}${m.ev_b} млрд` : "—";
+      document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? `${sign}${m.ev_b} млрд` : "-";
       document.getElementById("mEvEbitda").textContent = fmt(m.ev_ebitda, "x");
       document.getElementById("mEvSales").textContent = fmt(m.ev_sales, "x", 2);
       document.getElementById("mEvFcf").textContent = fmt(m.ev_fcf, "x");
@@ -1686,14 +1505,14 @@
               <div style="font-size:12px;color:var(--muted);">Средняя целевая цена</div>
               <div style="font-size:22px;font-weight:800;">${esc(sign)}${pt.mean}</div>
             </div>
-            <div class="stat-v ${clsMean}" style="font-size:15px;">${upMean >= 0 ? "+" : ""}${upMean}% к текущей</div>
+            <div class="stat-v ${clsMean}" style="font-size:14px;">${upMean >= 0 ? "+" : ""}${upMean}% от текущей цены</div>
           </div>
         `;
-        const fmtUp = (u) => (u !== null && u !== undefined) ? `${u >= 0 ? "+" : ""}${u}%` : "—";
+        const fmtUp = (u) => (u !== null && u !== undefined) ? `${u >= 0 ? "+" : ""}${u}%` : "-";
         document.getElementById("targetGrid").innerHTML = `
           <div class="target-cell">
             <div class="tg-k">Мин. цель</div>
-            <div class="tg-v">${pt.low ? esc(sign) + pt.low : "—"}</div>
+            <div class="tg-v">${pt.low ? esc(sign) + pt.low : "-"}</div>
             <div class="tg-s ${pt.upside_low_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_low_pct)}</div>
           </div>
           <div class="target-cell mid">
@@ -1703,7 +1522,7 @@
           </div>
           <div class="target-cell">
             <div class="tg-k">Макс. цель</div>
-            <div class="tg-v">${pt.high ? esc(sign) + pt.high : "—"}</div>
+            <div class="tg-v">${pt.high ? esc(sign) + pt.high : "-"}</div>
             <div class="tg-s ${pt.upside_high_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_high_pct)}</div>
           </div>
         `;
@@ -1774,7 +1593,7 @@
         document.getElementById("earningsBlock").innerHTML = d.earnings.map(e => {
           const beat = e.surprise_pct !== null && e.surprise_pct >= 0;
           const pillCls = e.surprise_pct === null ? "mid" : (beat ? "good" : "bad");
-          const pillTxt = e.surprise_pct === null ? "—" : `${beat ? "Beat +" : "Miss "}${e.surprise_pct}%`;
+          const pillTxt = e.surprise_pct === null ? "-" : `${beat ? "Beat +" : "Miss "}${e.surprise_pct}%`;
           return `
             <div class="earn-row">
               <span><strong>${esc(e.period || "Кв.")}</strong> · факт ${fmt(e.actual, "", 2)} / прогн. ${fmt(e.estimate, "", 2)}</span>
@@ -1788,25 +1607,26 @@
       document.getElementById("forecastEmpty").style.display = forecastAny ? "none" : "block";
 
       // 4. ФИНАНСЫ
+      document.getElementById("finPeriodLbl").textContent = d.report_period || "TTM";
       const finWrap = document.getElementById("finChartWrap");
       if (d.annual_history && d.annual_history.length) {
         finWrap.style.display = "block";
         const rows = d.annual_history.map(r => {
           const gCls = r.rev_growth_pct === null ? "" : (r.rev_growth_pct >= 0 ? "c-green" : "c-red");
-          const gTxt = r.rev_growth_pct === null ? "—" : `${r.rev_growth_pct >= 0 ? "+" : ""}${r.rev_growth_pct}%`;
+          const gTxt = r.rev_growth_pct === null ? "-" : `${r.rev_growth_pct >= 0 ? "+" : ""}${r.rev_growth_pct}%`;
           return `
-            <tr>
+            <tr class="${r.year === 'TTM' ? 'peer-row-cur' : ''}">
               <td>${esc(r.year)}</td>
-              <td>${r.revenue_b !== null ? esc(sign) + r.revenue_b + "B" : "—"}</td>
+              <td>${r.revenue_b !== null ? esc(sign) + r.revenue_b + "B" : "-"}</td>
               <td class="${gCls}">${esc(gTxt)}</td>
-              <td>${r.op_income_b !== null ? esc(sign) + r.op_income_b + "B" : "—"}</td>
-              <td>${r.net_income_b !== null ? esc(sign) + r.net_income_b + "B" : "—"}</td>
+              <td>${r.op_income_b !== null ? esc(sign) + r.op_income_b + "B" : "-"}</td>
+              <td>${r.net_income_b !== null ? esc(sign) + r.net_income_b + "B" : "-"}</td>
             </tr>
           `;
         }).join("");
         document.getElementById("finTableWrap").innerHTML = `
           <table class="peer-table">
-            <thead><tr><th>Год</th><th>Выручка</th><th>Рост</th><th>Опер. приб.</th><th>Чист. приб.</th></tr></thead>
+            <thead><tr><th>Период</th><th>Выручка</th><th>Рост</th><th>Опер. приб.</th><th>Чист. приб.</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         `;
@@ -1821,6 +1641,7 @@
         const bs = d.balance_sheet;
         const isNetCash = bs.net_cash_b >= 0;
         const netTxt = `${isNetCash ? "+" : ""}${bs.net_cash_b} млрд`;
+        const asOfTxt = bs.as_of ? ` (отчёт ${bs.as_of})` : "";
         cdWrap.style.display = "block";
         document.getElementById("cashDebtHeader").innerHTML = `
           <div class="cd-head">
@@ -1831,6 +1652,7 @@
             <span>Кэш: <strong class="c-green">${esc(sign)}${bs.cash_b} млрд</strong></span>
             <span>Долг: <strong class="c-amber">${esc(sign)}${bs.debt_b} млрд</strong></span>
           </div>
+          ${asOfTxt ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Актуальный баланс${esc(asOfTxt)}</div>` : ""}
         `;
         const extraRows = [];
         if (bs.working_capital_b !== null && bs.working_capital_b !== undefined) {
@@ -1850,7 +1672,7 @@
       document.getElementById("mRoe").textContent = fmt(m.roe, "%");
       document.getElementById("mRoa").textContent = fmt(m.roa, "%");
       document.getElementById("mRoce").textContent = fmt(m.roce, "%");
-      document.getElementById("mRevGrowth").textContent = m.rev_growth !== null ? `${m.rev_growth > 0 ? "+" : ""}${m.rev_growth}%` : "—";
+      document.getElementById("mRevGrowth").textContent = m.rev_growth !== null ? `${m.rev_growth > 0 ? "+" : ""}${m.rev_growth}%` : "-";
       document.getElementById("mGross").textContent = fmt(m.gross_margin, "%");
       document.getElementById("mOp").textContent = fmt(m.op_margin, "%");
       document.getElementById("mEbitdaM").textContent = fmt(m.ebitda_margin, "%");
@@ -1877,9 +1699,9 @@
       }
 
       const byEl = document.getElementById("mBuybackY");
-      byEl.textContent = m.buyback_yield !== null && m.buyback_yield !== undefined ? `${m.buyback_yield > 0 ? "+" : ""}${m.buyback_yield}%` : "—";
+      byEl.textContent = m.buyback_yield !== null && m.buyback_yield !== undefined ? `${m.buyback_yield > 0 ? "+" : ""}${m.buyback_yield}%` : "-";
       byEl.className = "stat-v " + (m.buyback_yield > 0 ? "c-green" : (m.buyback_yield < -1 ? "c-red" : ""));
-      document.getElementById("mShYield").textContent = m.shareholder_yield !== null && m.shareholder_yield !== undefined ? `${m.shareholder_yield > 0 ? "+" : ""}${m.shareholder_yield}%` : "—";
+      document.getElementById("mShYield").textContent = m.shareholder_yield !== null && m.shareholder_yield !== undefined ? `${m.shareholder_yield > 0 ? "+" : ""}${m.shareholder_yield}%` : "-";
 
       // 5. РЫНОК И ТЕХ.
       const peersWrap = document.getElementById("peersWrap");
@@ -1890,14 +1712,14 @@
           `<tr class="peer-row-cur">
             <td>${esc(d.ticker)}</td>
             <td>${fmt(curPe, "x")}</td>
-            <td>${m.rev_growth !== null ? (m.rev_growth > 0 ? "+" : "") + m.rev_growth + "%" : "—"}</td>
+            <td>${m.rev_growth !== null ? (m.rev_growth > 0 ? "+" : "") + m.rev_growth + "%" : "-"}</td>
             <td>${fmt(m.net_margin, "%")}</td>
           </tr>`
         ].concat(d.peers.map(p => `
           <tr>
             <td><span class="peer-link" onclick="runCompany('${esc(p.ticker)}')">${esc(p.ticker)}</span></td>
             <td>${fmt(p.pe, "x")}</td>
-            <td>${p.rev_growth !== null ? (p.rev_growth > 0 ? "+" : "") + p.rev_growth + "%" : "—"}</td>
+            <td>${p.rev_growth !== null ? (p.rev_growth > 0 ? "+" : "") + p.rev_growth + "%" : "-"}</td>
             <td>${fmt(p.net_margin, "%")}</td>
           </tr>
         `)).join("");
@@ -1932,16 +1754,25 @@
 
       const insWrap = document.getElementById("insidersWrap");
       if (d.insiders) {
+        const ins = d.insiders;
         insWrap.style.display = "block";
-        const toneCls = d.insiders.tone === "good" ? "good" : (d.insiders.tone === "warn" ? "bad" : "mid");
-        const netSign = d.insiders.net_shares > 0 ? "+" : "";
+        const toneCls = ins.tone === "good" ? "good" : (ins.tone === "warn" ? "bad" : "mid");
+        const netUsdSign = ins.net_usd_m >= 0 ? "+" : "";
         document.getElementById("insidersBlock").innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-            <strong style="font-size:13.5px;">${esc(d.insiders.verdict)}</strong>
-            <span class="pill ${toneCls}">MSPR ${d.insiders.avg_mspr}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <strong style="font-size:13.5px;">${esc(ins.verdict)}</strong>
+            <span class="pill ${toneCls}">${netUsdSign}$${ins.net_usd_m} млн</span>
           </div>
-          <div style="font-size:12px;color:var(--muted);">
-            Чистое изменение позиции инсайдеров за ${d.insiders.months} мес.: <strong>${netSign}${d.insiders.net_shares.toLocaleString("ru-RU")} акц.</strong>
+          <div class="stat-row">
+            <span class="stat-k">Покупки на рынке (код P)</span>
+            <span class="stat-v c-green">$${ins.buy_usd_m} млн (${ins.buy_cnt} сд.)</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Продажи на рынке (код S)</span>
+            <span class="stat-v c-red">$${ins.sell_usd_m} млн (${ins.sell_cnt} сд.)</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">
+            Учтены только открытые рыночные сделки за ${ins.period_months || 12} мес. без опционов и RSU-грантов.
           </div>
         `;
       } else {
@@ -1953,7 +1784,7 @@
         const t = d.technicals;
         techWrap.style.display = "block";
         document.getElementById("tTrend").textContent = t.trend;
-        document.getElementById("tSma").textContent = `SMA50: ${t.sma50 || "—"} · SMA200: ${t.sma200 || "—"}`;
+        document.getElementById("tSma").textContent = `SMA50: ${t.sma50 || "-"} · SMA200: ${t.sma200 || "-"}`;
         document.getElementById("tRsi").textContent = t.rsi14;
         document.getElementById("tRsi").className = "tc-v " + (t.rsi14 >= 70 ? "c-red" : (t.rsi14 <= 30 ? "c-green" : "c-cyan"));
         document.getElementById("tRsiTag").textContent = t.rsi_tag;
@@ -1965,7 +1796,7 @@
           c52El.textContent = `${t.change_52w_pct >= 0 ? "+" : ""}${t.change_52w_pct}%`;
           c52El.className = "tc-v " + (t.change_52w_pct >= 0 ? "c-green" : "c-red");
         } else {
-          c52El.textContent = "—";
+          c52El.textContent = "-";
           c52El.className = "tc-v";
         }
         document.getElementById("tVol20").textContent = t.avg_vol_20d_m ? `Ср. объём (20д): ${t.avg_vol_20d_m}M` : `Позиция в 52W: ${t.pos_52w_pct}%`;
