@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import gc
+import html as html_lib
 import json
 import math
 import os
@@ -111,6 +112,7 @@ CURATED_PEERS = {
     "PLTR": ["SNOW", "CRWD", "NOW"],
     "NFLX": ["DIS", "META", "GOOGL"],
     "UBER": ["LYFT", "DASH", "ABNB"],
+    "ORCL": ["MSFT", "SAP", "CRM"],
     "JPM": ["BAC", "WFC", "GS"],
     "BAC": ["JPM", "WFC", "C"],
     "V": ["MA", "AXP", "PYPL"],
@@ -339,24 +341,24 @@ def _parse_float_str(s: str | None) -> float | None:
         return None
 
 
-def _parse_abbrev_billions(s: str | None) -> float | None:
+def _parse_abbrev_millions(s: str | None) -> float | None:
     if not s:
         return None
-    txt = str(s).strip().upper().replace(",", "").replace("$", "")
+    txt = str(s).strip().upper().replace(",", "")
     m = re.match(r"^(-?[\d.]+)\s*([TBMK])?$", txt)
     if not m:
         return None
     num = float(m.group(1))
     unit = m.group(2) or ""
     if unit == "T":
-        return round(num * 1000.0, 2)
+        return round(num * 1e6, 2)
     if unit == "B":
-        return round(num, 2)
+        return round(num * 1000.0, 2)
     if unit == "M":
-        return round(num / 1000.0, 2)
+        return round(num, 2)
     if unit == "K":
-        return round(num / 1e6, 4)
-    return round(num / 1e9, 2) if abs(num) > 1e6 else round(num, 2)
+        return round(num / 1000.0, 3)
+    return round(num / 1e6, 2) if abs(num) > 1e5 else round(num, 2)
 
 
 def _fmt_split_ratio(val: float) -> str:
@@ -392,194 +394,111 @@ def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | Non
     return None
 
 
-def _parse_stockanalysis_forecast(html: str) -> dict:
-    """Извлекает целевые цены (Low/Avg/Median/High) и прогноз выручки/EPS со StockAnalysis."""
-    res = {}
-
-    pt = {}
-    m_obj = re.search(r'["\']?targets["\']?\s*:\s*\{([^}]{1,350})\}', html)
-    if m_obj:
-        blob = m_obj.group(1)
-        for key_out, pat in [
-            ("low", r'["\']?low["\']?\s*:\s*([\d.]+)'),
-            ("mean", r'["\']?(?:average|mean)["\']?\s*:\s*([\d.]+)'),
-            ("median", r'["\']?median["\']?\s*:\s*([\d.]+)'),
-            ("high", r'["\']?high["\']?\s*:\s*([\d.]+)'),
-        ]:
-            mm = re.search(pat, blob)
-            if mm:
-                val = _parse_float_str(mm.group(1))
-                if val and val > 0:
-                    pt[key_out] = round(val, 2)
-
-    if not pt.get("mean"):
-        for key_out, label in [
-            ("low", "Low"),
-            ("mean", "Average"),
-            ("median", "Median"),
-            ("high", "High"),
-        ]:
-            mm = re.search(
-                rf'>\s*{label}\s*</t[dh]>\s*<td[^>]*>(?:<[^>]+>)*\s*\$?([\d,.]+)',
-                html,
-                re.IGNORECASE,
-            )
-            if mm:
-                val = _parse_float_str(mm.group(1))
-                if val and val > 0:
-                    pt[key_out] = round(val, 2)
-
-    if pt.get("mean"):
-        res["price_targets"] = {
-            "low": pt.get("low"),
-            "mean": pt.get("mean"),
-            "median": pt.get("median") or pt.get("mean"),
-            "high": pt.get("high"),
-        }
-
-    curr_y = datetime.now(timezone.utc).year
-    fin_fc = {}
-    for tbl_html in re.findall(r"<table[^>]*>(.*?)</table>", html, re.DOTALL | re.IGNORECASE):
-        rows_raw = re.findall(r"<tr[^>]*>(.*?)</tr>", tbl_html, re.DOTALL | re.IGNORECASE)
-        if len(rows_raw) < 3:
-            continue
-        parsed_rows = []
-        for r_html in rows_raw:
-            cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r_html, re.DOTALL | re.IGNORECASE)
-            clean_cells = [re.sub(r"<[^>]+>", "", c).strip() for c in cells]
-            if clean_cells:
-                parsed_rows.append(clean_cells)
-        if not parsed_rows:
-            continue
-
-        header = parsed_rows[0]
-        idx_curr = None
-        idx_next = None
-        for i, h in enumerate(header):
-            if str(curr_y) in h and idx_curr is None:
-                idx_curr = i
-            elif str(curr_y + 1) in h and idx_next is None:
-                idx_next = i
-
-        if idx_curr is None:
-            for i, h in enumerate(header):
-                hl = h.lower()
-                if "this year" in hl and idx_curr is None:
-                    idx_curr = i
-                elif "next year" in hl and idx_next is None:
-                    idx_next = i
-
-        if idx_curr is None:
-            continue
-
-        row_map = {r[0].lower(): r for r in parsed_rows[1:]}
-
-        def _cell(row_name_keys, col_i):
-            if col_i is None:
-                return None
-            for k in row_name_keys:
-                for rk, rv in row_map.items():
-                    if rk == k or rk.startswith(k):
-                        if col_i < len(rv):
-                            return rv[col_i]
-            return None
-
-        rev_c = _parse_abbrev_billions(_cell(["revenue"], idx_curr))
-        rev_c_g = _parse_float_str(_cell(["revenue growth"], idx_curr))
-        rev_n = _parse_abbrev_billions(_cell(["revenue"], idx_next))
-        rev_n_g = _parse_float_str(_cell(["revenue growth"], idx_next))
-
-        eps_c = _parse_float_str(_cell(["eps"], idx_curr))
-        eps_c_g = _parse_float_str(_cell(["eps growth"], idx_curr))
-        eps_n = _parse_float_str(_cell(["eps"], idx_next))
-        eps_n_g = _parse_float_str(_cell(["eps growth"], idx_next))
-
-        if rev_n is not None and rev_n_g is None and rev_c and rev_c > 0:
-            rev_n_g = round(((rev_n / rev_c) - 1) * 100, 1)
-        if eps_n is not None and eps_n_g is None and eps_c and eps_c > 0:
-            eps_n_g = round(((eps_n / eps_c) - 1) * 100, 1)
-
-        if rev_c is not None:
-            fin_fc["rev_curr_y"] = {"avg_b": rev_c, "growth_pct": round(rev_c_g, 1) if rev_c_g is not None else None}
-        if rev_n is not None:
-            fin_fc["rev_next_y"] = {"avg_b": rev_n, "growth_pct": round(rev_n_g, 1) if rev_n_g is not None else None}
-        if eps_c is not None:
-            fin_fc["eps_curr_y"] = {"avg": round(eps_c, 2), "growth_pct": round(eps_c_g, 1) if eps_c_g is not None else None}
-        if eps_n is not None:
-            fin_fc["eps_next_y"] = {"avg": round(eps_n, 2), "growth_pct": round(eps_n_g, 1) if eps_n_g is not None else None}
-
-        if fin_fc:
-            res["financial_forecast"] = fin_fc
-            break
-
-    return res
-
-
-def _fetch_forecast_fallback(symbol: str) -> dict:
-    """Резервный источник для вкладки «Прогноз» (StockAnalysis + Finviz), кэш 24 часа."""
-    cache_key = f"fc_fallback_v2:{symbol}"
-    cached = _cache_get(cache_key, ttl_sec=86400)
+def _fetch_finviz_snapshot(symbol: str) -> dict:
+    """
+    Чистый парсер сводной таблицы Finviz (кэш 12 часов).
+    Источник для Forward P/E, PEG, Target Price (резерв), Dividend %, Short Float, Beta.
+    """
+    cache_key = f"fv_snap_v1:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=43200)
     if cached is not None:
         return cached
 
     out = {}
     try:
-        sa_sym = symbol.lower().replace("-", ".")
+        fv_sym = symbol.upper().replace(".", "-")
         resp = requests.get(
-            f"https://stockanalysis.com/stocks/{sa_sym}/forecast/",
+            f"https://finviz.com/quote.ashx?t={fv_sym}",
             headers=_BROWSER_HEADERS,
             timeout=6,
         )
-        if resp.ok and resp.text:
-            parsed = _parse_stockanalysis_forecast(resp.text)
-            out.update(parsed)
+        if not (resp.ok and resp.text):
+            return out
+
+        m_tbl = re.search(
+            r'<table[^>]*class="[^"]*snapshot-table2[^"]*"[^>]*>(.*?)</table>',
+            resp.text,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if not m_tbl:
+            return out
+
+        kv = {}
+        for row_html in re.findall(r"<tr[^>]*>(.*?)</tr>", m_tbl.group(1), re.DOTALL | re.IGNORECASE):
+            cells = re.findall(r"<td[^>]*>(.*?)</td>", row_html, re.DOTALL | re.IGNORECASE)
+            clean = [html_lib.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in cells]
+            for i in range(0, len(clean) - 1, 2):
+                k = clean[i]
+                v = clean[i + 1]
+                if k and k not in kv:
+                    kv[k] = v
+
+        def _num(key, digits=1):
+            raw = kv.get(key)
+            if not raw or raw == "-":
+                return None
+            val = _parse_float_str(raw)
+            return round(val, digits) if val is not None else None
+
+        fpe = _num("Forward P/E", 1)
+        if fpe and fpe > 0:
+            out["forward_pe"] = fpe
+
+        pe = _num("P/E", 1)
+        if pe and pe > 0:
+            out["pe"] = pe
+
+        peg = _num("PEG", 2)
+        if peg and peg > 0:
+            out["peg"] = peg
+
+        pfcf = _num("P/FCF", 1)
+        if pfcf and pfcf > 0:
+            out["p_fcf"] = pfcf
+
+        tp = _num("Target Price", 2)
+        if tp and tp > 0:
+            out["target_price"] = tp
+
+        beta = _num("Beta", 2)
+        if beta is not None:
+            out["beta"] = beta
+
+        # Дивиденды: в Finviz бывает "Dividend %" или "Dividend TTM" формата "0.84 (0.28%)" или "-"
+        div_raw = kv.get("Dividend %") or kv.get("Dividend TTM") or kv.get("Dividend Est.")
+        if div_raw:
+            if div_raw.strip() == "-":
+                out["div_yield"] = 0.0
+            else:
+                m_pct = re.search(r"\(([\d.]+)%\)", div_raw)
+                if m_pct:
+                    out["div_yield"] = round(float(m_pct.group(1)), 2)
+                elif "%" in div_raw:
+                    dv = _parse_float_str(div_raw)
+                    if dv is not None:
+                        out["div_yield"] = round(dv, 2)
+
+        sh = {}
+        sf = _num("Short Float", 2)
+        if sf is not None:
+            sh["short_pct_float"] = sf
+        sr = _num("Short Ratio", 2)
+        if sr is not None:
+            sh["days_to_cover"] = sr
+        io = _num("Inst Own", 1)
+        if io is not None:
+            sh["inst_pct"] = io
+        ino = _num("Insider Own", 2)
+        if ino is not None:
+            sh["insider_pct"] = ino
+        fl = _parse_abbrev_millions(kv.get("Shs Float"))
+        if fl is not None:
+            sh["float_m"] = fl
+        if sh:
+            out["share_stats"] = sh
+
     except Exception:
         pass
-
-    if not out.get("price_targets"):
-        try:
-            fv_sym = symbol.upper().replace(".", "-")
-            resp = requests.get(
-                f"https://finviz.com/quote.ashx?t={fv_sym}",
-                headers=_BROWSER_HEADERS,
-                timeout=6,
-            )
-            if resp.ok and resp.text:
-                html = resp.text
-                m_tp = re.search(
-                    r"Target Price</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
-                    html,
-                    re.IGNORECASE,
-                )
-                if m_tp:
-                    tp_val = _parse_float_str(m_tp.group(1))
-                    if tp_val and tp_val > 0:
-                        out["price_targets"] = {
-                            "low": None,
-                            "mean": round(tp_val, 2),
-                            "median": round(tp_val, 2),
-                            "high": None,
-                        }
-                m_fpe = re.search(
-                    r"Forward P/E</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
-                    html,
-                    re.IGNORECASE,
-                )
-                if m_fpe:
-                    fpe_v = _parse_float_str(m_fpe.group(1))
-                    if fpe_v and fpe_v > 0:
-                        out["forward_pe"] = round(fpe_v, 1)
-                m_peg = re.search(
-                    r">PEG</td>\s*<td[^>]*>(?:<[^>]+>)*\s*([\d,.]+)",
-                    html,
-                    re.IGNORECASE,
-                )
-                if m_peg:
-                    peg_v = _parse_float_str(m_peg.group(1))
-                    if peg_v and peg_v > 0:
-                        out["peg"] = round(peg_v, 2)
-        except Exception:
-            pass
 
     if out:
         _cache_set(cache_key, out)
@@ -617,11 +536,11 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
     """
-    Глубокий фундамент yfinance с 5-м столбцом TTM / текущий квартал:
-    годовые + квартальные отчёты, Cash Flow & CapEx, баланс, ROIC/ROA/ROCE,
-    R&D%, налог, Piotroski, Altman Z, прогнозы, сплиты, шорты и профиль.
+    Единая фундаментальная база из yfinance (4 года + 5-й столбец TTM / последний квартал):
+    выручка, прибыль, Cash Flow & CapEx, баланс, ROIC/ROA/ROCE, маржа, R&D%,
+    Piotroski, Altman Z, прогнозы аналитиков, сплиты, шорты и профиль.
     """
-    cache_key = f"yf_deep_v7:{symbol}"
+    cache_key = f"yf_deep_v8:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
@@ -827,7 +746,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         if ret_earn_0 is None:
             ret_earn_0 = _val(bal, ["Retained Earnings"], 0)
 
-        # Годовые значения для Piotroski (сравнение год к году)
         lt_debt_0 = _val(bal, ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], 0)
         lt_debt_1 = _val(bal, ["Long Term Debt", "Long Term Debt And Capital Lease Obligation"], 1)
         curr_a_a0 = _val(bal, ["Current Assets"], 0)
@@ -842,6 +760,9 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         div_paid_0 = _ttm(q_cf, ["Cash Dividends Paid", "Common Stock Dividend Paid"]) or _val(
             cf, ["Cash Dividends Paid", "Common Stock Dividend Paid"], 0
         )
+        out["has_fcf"] = fcf_0 is not None
+        out["fcf_positive"] = bool(fcf_0 is not None and fcf_0 > 0)
+        out["div_paid"] = bool(div_paid_0 and abs(div_paid_0) > 0)
 
         sh_0 = (
             _val(q_inc, ["Diluted Average Shares", "Basic Average Shares"], 0)
@@ -951,6 +872,8 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                     out["ev_sales"] = round(ev_raw / rev_0, 2)
             if ebitda_0 and ebitda_0 > 0 and ev_raw > 0:
                 out["ev_ebitda"] = round(ev_raw / ebitda_0, 1)
+            if equity_0 and equity_0 > 0:
+                out["pb"] = round(mcap_raw / equity_0, 2)
 
         if sh_0 and sh_1 and sh_1 > 0:
             sh_chg = round(((sh_0 / sh_1) - 1) * 100, 2)
@@ -1030,7 +953,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         except Exception:
             pass
 
-        # 6. Финансовый прогноз аналитиков (0y и +1y с авторасчётом роста)
+        # 6. Финансовый прогноз аналитиков (0y и +1y)
         forecast_fin = {}
         try:
             rev_est = tk.revenue_estimate
@@ -1093,7 +1016,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         except Exception:
             pass
 
-        # 8. Резерв из .info (forwardPE, peg, таргеты, шорты, руководство, описание)
+        # 8. Резерв из .info
         try:
             info = tk.info or {}
             if isinstance(info, dict) and info:
@@ -1101,6 +1024,9 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                     out["info_forward_pe"] = _safe_num(info.get("forwardPE"), 1)
                 if info.get("pegRatio") is not None:
                     out["info_peg"] = _safe_num(info.get("pegRatio"), 2)
+                if info.get("dividendYield") is not None:
+                    dy = float(info["dividendYield"])
+                    out["info_div_yield"] = round(dy * 100, 2) if dy < 0.5 else round(dy, 2)
                 if "price_targets" not in out and info.get("targetMeanPrice"):
                     out["price_targets"] = {
                         "low": _safe_num(info.get("targetLowPrice"), 2),
@@ -1502,7 +1428,6 @@ def _score_company(
     bench_pe = SECTOR_PE_BENCHMARK.get(sector, 20.0)
     hs = health_scores or {}
 
-    # 1. Оценка: Forward P/E к сектору + PEG + EV/EBITDA + FCF Yield
     v_pts = []
     eff_pe = m.get("forward_pe") if (m.get("forward_pe") and m["forward_pe"] > 0) else m.get("pe")
     if eff_pe and eff_pe > 0:
@@ -1519,7 +1444,6 @@ def _score_company(
         v_pts.append(9.0 if fy >= 6.0 else 7.5 if fy >= 3.5 else 5.5 if fy >= 1.8 else 3.5)
     val_score = round(float(np.mean(v_pts)), 1) if v_pts else 5.0
 
-    # 2. Рост: факт выручки TTM + прогноз выручки +1y + прогноз EPS +1y
     g_pts = []
     rg = m.get("rev_growth")
     if rg is not None:
@@ -1532,7 +1456,6 @@ def _score_company(
         g_pts.append(9.5 if fc_eps_g >= 25 else 8.0 if fc_eps_g >= 14 else 6.2 if fc_eps_g >= 7 else 4.5 if fc_eps_g >= 0 else 2.5)
     gr_score = round(float(np.mean(g_pts)), 1) if g_pts else 5.0
 
-    # 3. Качество бизнеса: ROIC/ROE + Валовая маржа + FCF/Net Margin + Piotroski F-Score
     q_pts = []
     if m.get("roic") is not None:
         roic = m["roic"]
@@ -1554,7 +1477,6 @@ def _score_company(
         q_pts.append(round((pio["score"] / pio["max"]) * 10, 1))
     qual_score = round(float(np.mean(q_pts)), 1) if q_pts else 5.5
 
-    # 4. Финансовое здоровье: Чистый кэш/Долг + Interest Coverage + Current Ratio + Altman Z
     h_pts = []
     if bal_sheet and bal_sheet.get("net_cash_b", 0) > 0:
         h_pts.append(9.5)
@@ -1652,6 +1574,46 @@ def _build_flags(
     return flags[:6]
 
 
+def _gemini_post(payload: dict) -> str | None:
+    """Запрос к Gemini API с 1 автоматическим повтором при 503 / таймауте."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    for attempt in range(2):
+        try:
+            resp = requests.post(
+                url,
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                json=payload,
+                timeout=10,
+            )
+            if resp.ok:
+                data = resp.json()
+                text = (
+                    data.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                    .strip()
+                )
+                if text:
+                    return text
+                return None
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                time.sleep(1.5)
+                continue
+            return None
+        except Exception:
+            if attempt == 0:
+                time.sleep(1.2)
+                continue
+            return None
+    return None
+
+
 def _generate_ai_profile(
     symbol: str,
     name: str,
@@ -1659,8 +1621,7 @@ def _generate_ai_profile(
     summary_en: str | None = None,
 ) -> dict | None:
     """Генерирует блок «О бизнесе и Moat» + подробное описание на русском через Gemini API (кэш 30 дней)."""
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    if not os.getenv("GEMINI_API_KEY", "").strip():
         return None
 
     cache_key = f"ai_profile_v3:{symbol}"
@@ -1680,8 +1641,6 @@ def _generate_ai_profile(
         '"summary_ru": "Подробное, связное описание бизнеса, сегментов и географии на русском языке (4-6 законченных предложений)"}'
     )
 
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -1691,25 +1650,10 @@ def _generate_ai_profile(
         },
     }
 
+    text = _gemini_post(payload)
+    if not text:
+        return None
     try:
-        resp = requests.post(
-            url,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            json=payload,
-            timeout=10,
-        )
-        if not resp.ok:
-            return None
-        data = resp.json()
-        text = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-            .strip()
-        )
-        if not text:
-            return None
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
         parsed = json.loads(text)
         if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in ("business", "moat", "risks")):
@@ -1728,8 +1672,7 @@ def _generate_ai_profile(
 
 def _translate_summary_ru(symbol: str, name: str, summary_en: str | None) -> str | None:
     """Переводит описание компании с Yahoo Finance на русский (кэш 30 дней)."""
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or not summary_en:
+    if not os.getenv("GEMINI_API_KEY", "").strip() or not summary_en:
         return None
 
     cache_key = f"ai_desc_ru_v2:{symbol}"
@@ -1744,8 +1687,6 @@ def _translate_summary_ru(symbol: str, name: str, summary_en: str | None) -> str
         f"{summary_en[:1600]}"
     )
 
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -1754,29 +1695,11 @@ def _translate_summary_ru(symbol: str, name: str, summary_en: str | None) -> str
         },
     }
 
-    try:
-        resp = requests.post(
-            url,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            json=payload,
-            timeout=10,
-        )
-        if not resp.ok:
-            return None
-        data = resp.json()
-        text = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-            .strip()
-        )
-        if text:
-            cleaned = _clean_text(text)
-            _cache_set(cache_key, cleaned)
-            return cleaned
-    except Exception:
-        pass
+    text = _gemini_post(payload)
+    if text:
+        cleaned = _clean_text(text)
+        _cache_set(cache_key, cleaned)
+        return cleaned
     return None
 
 
@@ -1822,8 +1745,8 @@ def _compute_company(display_ticker: str) -> dict:
             "current_ratio": None,
             "interest_coverage": None,
             "div_yield": loc["div_yield"],
-            "payout_ratio": None,
-            "fcf_payout_ratio": None,
+            "payout_ratio": 0.0 if loc["div_yield"] == 0 else None,
+            "fcf_payout_ratio": 0.0 if loc["div_yield"] == 0 else None,
             "buyback_yield": None,
             "shareholder_yield": loc["div_yield"],
             "beta": loc["beta"],
@@ -1901,6 +1824,7 @@ def _compute_company(display_ticker: str) -> dict:
     profile_fh = {}
     quote = {}
     fh_metrics = {}
+    fv = {}
     earnings = []
     analyst = None
     insiders = None
@@ -1909,6 +1833,7 @@ def _compute_company(display_ticker: str) -> dict:
     news = []
 
     if not is_foreign:
+        fv = _fetch_finviz_snapshot(t)
         quote = _finnhub_get("/quote", {"symbol": t}, ttl_sec=300) or {}
         profile_fh = _finnhub_get("/stock/profile2", {"symbol": t}, ttl_sec=86400) or {}
         m_resp = _finnhub_get("/stock/metric", {"symbol": t, "metric": "all"}, ttl_sec=43200) or {}
@@ -1972,50 +1897,62 @@ def _compute_company(display_ticker: str) -> dict:
         else deep.get("market_cap_b")
     )
 
-    # Пошаговое дополнение прогноза со StockAnalysis/Finviz (в том числе если у Yahoo не хватило +1y)
-    fin_fc = dict(deep.get("financial_forecast") or {})
+    # Целевые цены: yfinance (Min/Mean/Med/Max) -> резерв Finviz (Target Price)
+    fin_fc = deep.get("financial_forecast") or {}
     pt_raw = deep.get("price_targets")
-    fb = {}
-    need_fc_fill = not all(k in fin_fc for k in ("rev_curr_y", "rev_next_y", "eps_curr_y", "eps_next_y"))
-    if not is_foreign and (not pt_raw or need_fc_fill):
-        fb = _fetch_forecast_fallback(t)
-        if not pt_raw and fb.get("price_targets"):
-            pt_raw = fb["price_targets"]
-        fb_fc = fb.get("financial_forecast") or {}
-        for k in ("rev_curr_y", "rev_next_y", "eps_curr_y", "eps_next_y"):
-            if k not in fin_fc and k in fb_fc:
-                fin_fc[k] = fb_fc[k]
+    if not pt_raw and fv.get("target_price"):
+        pt_raw = {
+            "low": None,
+            "mean": fv["target_price"],
+            "median": fv["target_price"],
+            "high": None,
+        }
 
-    # Живой расчёт P/E, Forward P/E, P/FCF и PEG от актуальной цены и TTM/прогноза
-    pe_val = _safe_num(deep.get("pe") or fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM"), 1)
+    # Чёткое разделение зон:
+    # P/E TTM -> yfinance (резерв Finviz / Finnhub)
+    # Forward P/E и PEG -> Finviz (резерв расчёт от yfinance EPS / info / Finnhub)
+    pe_val = _safe_num(deep.get("pe") or fv.get("pe") or fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM"), 1)
 
-    fpe_val = None
     eps_next = (fin_fc.get("eps_next_y") or {}).get("avg")
-    eps_curr = (fin_fc.get("eps_curr_y") or {}).get("avg")
-    if price > 0 and eps_next and eps_next > 0:
-        fpe_val = round(price / eps_next, 1)
-    elif price > 0 and eps_curr and eps_curr > 0:
-        fpe_val = round(price / eps_curr, 1)
-    else:
-        fpe_val = _safe_num(deep.get("info_forward_pe") or fb.get("forward_pe") or fh_metrics.get("forwardPE"), 1)
+    fpe_calc = round(price / eps_next, 1) if (price > 0 and eps_next and eps_next > 0) else None
+    fpe_val = _safe_num(fv.get("forward_pe") or fpe_calc or deep.get("info_forward_pe") or fh_metrics.get("forwardPE"), 1)
 
-    pfcf_val = _safe_num(deep.get("p_fcf") or fh_metrics.get("pfcfShareTTM"), 1)
     eps_gr_next = (fin_fc.get("eps_next_y") or {}).get("growth_pct")
     eps_gr_5y = _safe_num(fh_metrics.get("epsGrowth5Y") or fh_metrics.get("epsGrowthTTMYoy"), 1)
-
-    peg_val = None
-    if fpe_val and fpe_val > 0 and eps_gr_next and eps_gr_next > 2:
-        peg_val = round(fpe_val / eps_gr_next, 2)
-    elif deep.get("info_peg"):
-        peg_val = deep["info_peg"]
-    elif fb.get("peg") or fh_metrics.get("pegTTM"):
-        peg_val = _safe_num(fb.get("peg") or fh_metrics.get("pegTTM"), 2)
-    elif fpe_val and fpe_val > 0 and eps_gr_5y and eps_gr_5y > 2:
+    peg_calc = round(fpe_val / eps_gr_next, 2) if (fpe_val and fpe_val > 0 and eps_gr_next and eps_gr_next > 2) else None
+    peg_val = _safe_num(fv.get("peg") or deep.get("info_peg") or peg_calc or fh_metrics.get("pegTTM"), 2)
+    if peg_val is None and fpe_val and fpe_val > 0 and eps_gr_5y and eps_gr_5y > 2:
         peg_val = round(fpe_val / eps_gr_5y, 2)
 
+    # Единая база по FCF (без противоречий между EV/FCF и FCF Yield при отрицательном FCF)
+    if deep.get("has_fcf") and not deep.get("fcf_positive"):
+        pfcf_val = None
+        fcf_yield = None
+        ev_fcf_val = None
+    else:
+        pfcf_val = _safe_num(deep.get("p_fcf") or fv.get("p_fcf"), 1)
+        fcf_yield = deep.get("fcf_yield") or (round(100 / pfcf_val, 2) if pfcf_val and pfcf_val > 0 else None)
+        ev_fcf_val = deep.get("ev_fcf")
+
     earn_yield = deep.get("earnings_yield") or (round(100 / pe_val, 2) if pe_val and pe_val > 0 else None)
-    fcf_yield = deep.get("fcf_yield") or (round(100 / pfcf_val, 2) if pfcf_val and pfcf_val > 0 else None)
-    div_yield = _safe_num(fh_metrics.get("dividendYieldIndicatedAnnual"), 2)
+
+    # Дивиденды: Finviz -> yfinance -> Finnhub; если компания не платит, ставим 0.0
+    div_yield = fv.get("div_yield")
+    if div_yield is None:
+        div_yield = deep.get("info_div_yield")
+    if div_yield is None:
+        div_yield = _safe_num(fh_metrics.get("dividendYieldIndicatedAnnual"), 2)
+    if div_yield is None and not deep.get("div_paid"):
+        div_yield = 0.0
+
+    payout_ratio = deep.get("payout_ratio")
+    fcf_payout_ratio = deep.get("fcf_payout_ratio")
+    if div_yield == 0.0:
+        if payout_ratio is None:
+            payout_ratio = 0.0
+        if fcf_payout_ratio is None:
+            fcf_payout_ratio = 0.0
+
     buyback_yield = deep.get("buyback_yield")
     shareholder_yield = (
         round((div_yield or 0.0) + buyback_yield, 2)
@@ -2023,17 +1960,23 @@ def _compute_company(display_ticker: str) -> dict:
         else div_yield
     )
 
+    # Структура акций и шорты: yfinance + дополнение из Finviz
+    share_stats = dict(deep.get("share_stats") or {})
+    for k, v in (fv.get("share_stats") or {}).items():
+        if k not in share_stats or share_stats[k] is None:
+            share_stats[k] = v
+
     metrics = {
         "pe": pe_val,
         "forward_pe": fpe_val,
-        "pb": _safe_num(fh_metrics.get("pbAnnual") or fh_metrics.get("pbQuarterly"), 2),
+        "pb": _safe_num(deep.get("pb") or fh_metrics.get("pbQuarterly") or fh_metrics.get("pbAnnual"), 2),
         "p_fcf": pfcf_val,
         "ps": _safe_num(deep.get("ps") or fh_metrics.get("psTTM"), 2),
         "peg": peg_val,
         "ev_b": deep.get("ev_b"),
         "ev_ebitda": _safe_num(deep.get("ev_ebitda") or fh_metrics.get("enterpriseValue/ebitdaTTM"), 1),
         "ev_sales": deep.get("ev_sales"),
-        "ev_fcf": deep.get("ev_fcf"),
+        "ev_fcf": ev_fcf_val,
         "earnings_yield": earn_yield,
         "fcf_yield": fcf_yield,
         "roe": _safe_num(deep.get("roe") or fh_metrics.get("roeTTM"), 1),
@@ -2052,11 +1995,11 @@ def _compute_company(display_ticker: str) -> dict:
         "current_ratio": _safe_num(deep.get("current_ratio") or fh_metrics.get("currentRatioQuarterly"), 2),
         "interest_coverage": deep.get("interest_coverage"),
         "div_yield": div_yield,
-        "payout_ratio": deep.get("payout_ratio"),
-        "fcf_payout_ratio": deep.get("fcf_payout_ratio"),
+        "payout_ratio": payout_ratio,
+        "fcf_payout_ratio": fcf_payout_ratio,
         "buyback_yield": buyback_yield,
         "shareholder_yield": shareholder_yield,
-        "beta": _safe_num(fh_metrics.get("beta"), 2),
+        "beta": _safe_num(fv.get("beta") if fv.get("beta") is not None else fh_metrics.get("beta"), 2),
     }
 
     is_financial = any(k in sector.lower() for k in ("bank", "financ", "insur"))
@@ -2129,7 +2072,7 @@ def _compute_company(display_ticker: str) -> dict:
         "profile": curated_profile,
         "company_profile": company_profile,
         "splits": deep.get("splits", []),
-        "share_stats": deep.get("share_stats"),
+        "share_stats": share_stats if share_stats else None,
         "news": news,
         "flags": flags,
         "scores": scores,
@@ -2159,7 +2102,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v5:{display_ticker}"
+    full_key = f"full_res_v6:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
@@ -2178,6 +2121,5 @@ def analyze_company(raw_ticker: str) -> dict:
 
 if __name__ == "__main__":
     res = analyze_company("NVDA")
-    print("OK:", res["name"], "| FPE:", res["metrics"]["forward_pe"], "| Period:", res["report_period"])
-    print("Insiders:", res["insiders"])
-    print("Peers:", [p["ticker"] for p in res["peers"]])
+    print("OK:", res["name"], "| PE:", res["metrics"]["pe"], "| FPE:", res["metrics"]["forward_pe"], "| PEG:", res["metrics"]["peg"])
+    print("Div:", res["metrics"]["div_yield"], "| Insiders:", res["insiders"])

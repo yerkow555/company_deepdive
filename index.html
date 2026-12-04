@@ -275,11 +275,13 @@
     .pill.mid { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
 
     .table-scroll { overflow-x: auto; }
-    .peer-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .peer-table th { text-align: right; color: var(--muted); font-weight: 600; font-size: 11px; padding: 0 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    .peer-table th:first-child { text-align: left; }
-    .peer-table td { text-align: right; padding: 8.5px 5px; border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
-    .peer-table td:first-child { text-align: left; font-weight: 800; }
+    .peer-table { width: 100%; border-collapse: collapse; font-size: 11.2px; }
+    .peer-table th { text-align: right; color: var(--muted); font-weight: 600; font-size: 10.5px; padding: 0 3px 7px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .peer-table th:first-child { text-align: left; padding-left: 0; }
+    .peer-table th:last-child { padding-right: 0; }
+    .peer-table td { text-align: right; padding: 7.5px 3px; border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
+    .peer-table td:first-child { text-align: left; font-weight: 800; padding-left: 0; }
+    .peer-table td:last-child { padding-right: 0; }
     .peer-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
     .peer-row-cur { background: rgba(56, 189, 248, 0.08); }
     .peer-link { color: var(--cyan); cursor: pointer; text-decoration: underline; }
@@ -1626,7 +1628,7 @@
         }).join("");
         document.getElementById("finTableWrap").innerHTML = `
           <table class="peer-table">
-            <thead><tr><th>Период</th><th>Выручка</th><th>Рост</th><th>Опер. приб.</th><th>Чист. приб.</th></tr></thead>
+            <thead><tr><th>Период</th><th>Выручка</th><th>Рост</th><th>Опер.</th><th>Чист.</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         `;
@@ -1683,9 +1685,13 @@
       document.getElementById("mDebt").textContent = fmt(m.debt_to_equity, "x", 2);
       document.getElementById("mCr").textContent = fmt(m.current_ratio, "x", 2);
 
-      document.getElementById("mDiv").textContent = fmt(m.div_yield, "%", 2);
-      document.getElementById("mPayout").textContent = fmt(m.payout_ratio, "%", 1);
-      document.getElementById("mFcfPayout").textContent = fmt(m.fcf_payout_ratio, "%", 1);
+      if (m.div_yield === 0) {
+        document.getElementById("mDiv").textContent = "0% (не платит)";
+      } else {
+        document.getElementById("mDiv").textContent = fmt(m.div_yield, "%", 2);
+      }
+      document.getElementById("mPayout").textContent = m.payout_ratio === 0 ? "0%" : fmt(m.payout_ratio, "%", 1);
+      document.getElementById("mFcfPayout").textContent = m.fcf_payout_ratio === 0 ? "0%" : fmt(m.fcf_payout_ratio, "%", 1);
 
       const shareRow = document.getElementById("shareRow");
       if (d.share_change) {
@@ -1825,7 +1831,7 @@
         ["Сектор / Индустрия", d.sector],
         ["Валюта отчётности", d.currency],
       ];
-      if (cp.country) passRows.push(["Страна", cp.city ? `${cp.country}, ${cp.city}` : cp.country]);
+      if (cp.country) passRows.push(["Страна", cp.city ? `${cp.country},${cp.city}` : cp.country]);
       if (cp.ipo) passRows.push(["Дата IPO", cp.ipo]);
       if (cp.employees) passRows.push(["Сотрудники", cp.employees.toLocaleString("ru-RU")]);
       if (m.beta !== null && m.beta !== undefined) passRows.push(["Бета (5Y)", String(m.beta)]);
