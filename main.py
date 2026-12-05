@@ -4,11 +4,12 @@ import hmac
 import json
 import os
 from pathlib import Path
+import threading
 import time
 from urllib.parse import parse_qsl
 
 import requests
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from company_engine import analyze_company
@@ -35,8 +36,11 @@ async def verify_cloudflare_proxy(request: Request, call_next):
 RATE_LIMIT_MAX_REQ = 18
 RATE_LIMIT_WINDOW_SEC = 60
 INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
+SEARCH_CACHE_TTL_SEC = 300    # кэш подсказок поиска Yahoo (5 минут)
 
+_state_lock = threading.Lock()
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
+_search_cache: dict[str, tuple[float, list]] = {}  # query -> (ts, results)
 
 POPULAR_COMPANIES = [
     # США
@@ -88,14 +92,24 @@ def _client_ip(request: Request) -> str:
 
 def check_rate_limit(key: str) -> None:
     now = time.time()
-    recent = [ts for ts in _rate_buckets[key] if now - ts < RATE_LIMIT_WINDOW_SEC]
-    if len(recent) >= RATE_LIMIT_MAX_REQ:
-        raise HTTPException(
-            status_code=429,
-            detail="Слишком много запросов. Подождите минуту перед следующим анализом.",
-        )
-    recent.append(now)
-    _rate_buckets[key] = recent
+    with _state_lock:
+        recent = [ts for ts in _rate_buckets[key] if now - ts < RATE_LIMIT_WINDOW_SEC]
+        if len(recent) >= RATE_LIMIT_MAX_REQ:
+            raise HTTPException(
+                status_code=429,
+                detail="Слишком много запросов. Подождите минуту перед следующим анализом.",
+            )
+        recent.append(now)
+        _rate_buckets[key] = recent
+
+        # Периодическая очистка неактивных ключей для экономии памяти
+        if len(_rate_buckets) > 500:
+            stale = [
+                k for k, vals in _rate_buckets.items()
+                if not vals or (now - vals[-1]) >= RATE_LIMIT_WINDOW_SEC
+            ]
+            for k in stale:
+                _rate_buckets.pop(k, None)
 
 
 def verify_telegram_access(init_data: str) -> dict:
@@ -164,12 +178,18 @@ def verify_telegram_access(init_data: str) -> dict:
 
 @app.get("/")
 def serve_home():
-    return FileResponse(BASE_DIR / "index.html")
+    return FileResponse(
+        BASE_DIR / "index.html",
+        headers={"Cache-Control": "no-cache, must-revalidate"},
+    )
 
 
 @app.get("/logo.jpg")
 def serve_logo():
-    return FileResponse(BASE_DIR / "logo.jpg")
+    return FileResponse(
+        BASE_DIR / "logo.jpg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/health")
@@ -182,6 +202,33 @@ def check_auth(x_telegram_init_data: str = Header(default="")):
     return verify_telegram_access(x_telegram_init_data)
 
 
+@app.post("/api/check-auth")
+def check_auth_compat(
+    payload: dict = Body(default={}),
+    x_telegram_init_data: str = Header(default=""),
+):
+    """
+    Резервный эндпоинт для локального запуска и прямой работы без Cloudflare Worker.
+    В продакшене запросы к /api/check-auth обрабатываются на уровне Cloudflare Worker.
+    """
+    init_data = (payload.get("initData") if isinstance(payload, dict) else "") or x_telegram_init_data
+    try:
+        res = verify_telegram_access(init_data)
+        return {"ok": True, "user_id": res.get("user_id")}
+    except HTTPException as exc:
+        detail = str(exc.detail or "").lower()
+        if "устарела" in detail:
+            reason = "expired"
+        elif "подписки" in detail or "закрытого чата" in detail:
+            reason = "not_member"
+        else:
+            reason = "forbidden"
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"ok": False, "reason": reason, "detail": exc.detail},
+        )
+
+
 @app.get("/api/search")
 def search_companies(
     q: str = Query("", min_length=1, max_length=30),
@@ -189,6 +236,13 @@ def search_companies(
 ):
     verify_telegram_access(x_telegram_init_data)
     query = q.strip().upper()
+    now = time.time()
+
+    with _state_lock:
+        cached = _search_cache.get(query)
+        if cached and (now - cached[0]) < SEARCH_CACHE_TTL_SEC:
+            return {"results": cached[1]}
+
     results = []
     seen = set()
 
@@ -219,7 +273,15 @@ def search_companies(
     except Exception:
         pass
 
-    return {"results": results[:10]}
+    final_res = results[:10]
+    with _state_lock:
+        _search_cache[query] = (now, final_res)
+        if len(_search_cache) > 200:
+            stale = [k for k, (ts, _) in _search_cache.items() if (now - ts) >= SEARCH_CACHE_TTL_SEC]
+            for k in stale:
+                _search_cache.pop(k, None)
+
+    return {"results": final_res}
 
 
 @app.get("/api/company")
