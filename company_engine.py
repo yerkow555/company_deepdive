@@ -537,10 +537,10 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 def _fetch_yf_deep_financials(symbol: str) -> dict:
     """
     Единая фундаментальная база из yfinance (4 года + 5-й столбец TTM / последний квартал):
-    выручка, прибыль, Cash Flow & CapEx, баланс, ROIC/ROA/ROCE, маржа, R&D%,
+    выручка, прибыль, Cash Flow & CapEx, баланс, ROIC/ROA/ROCE, операционная EBITDA, R&D%,
     Piotroski, Altman Z, прогнозы аналитиков, сплиты, шорты и профиль.
     """
-    cache_key = f"yf_deep_v8:{symbol}"
+    cache_key = f"yf_deep_v9:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)  # 12 часов
     if cached is not None:
         return cached
@@ -577,15 +577,35 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                         return float(v)
             return None
 
-        def _ttm(qdf, keys):
-            if qdf is None or qdf.empty or qdf.shape[1] < 4:
+        def _ttm(qdf, keys, start_col=0):
+            if qdf is None or qdf.empty or qdf.shape[1] < start_col + 4:
                 return None
             for k in keys:
                 if k in qdf.index:
-                    vals = [qdf.loc[k].iloc[i] for i in range(4)]
+                    vals = [qdf.loc[k].iloc[i] for i in range(start_col, start_col + 4)]
                     if all(pd.notna(v) for v in vals):
                         return float(sum(vals))
             return None
+
+        def _val_yoy_pair(df, keys, col0=0, col1=1, min_days=300, max_days=430):
+            """Возвращает сопоставимую пару YoY по одной и той же строке и таблице."""
+            if df is None or df.empty or col0 >= df.shape[1] or col1 >= df.shape[1]:
+                return None, None
+            try:
+                d0, d1 = df.columns[col0], df.columns[col1]
+                if hasattr(d0, "to_pydatetime") and hasattr(d1, "to_pydatetime"):
+                    diff_days = abs((d0 - d1).days)
+                    if not (min_days <= diff_days <= max_days):
+                        return None, None
+            except Exception:
+                pass
+            for k in keys:
+                if k in df.index:
+                    v0 = df.loc[k].iloc[col0]
+                    v1 = df.loc[k].iloc[col1]
+                    if pd.notna(v0) and pd.notna(v1) and float(v0) > 0 and float(v1) > 0:
+                        return float(v0), float(v1)
+            return None, None
 
         def _latest_dt(df):
             if df is None or df.empty:
@@ -626,16 +646,32 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                         "eps": round(eps_y, 2) if eps_y is not None else None,
                     })
 
-        ttm_rev = _ttm(q_inc, ["Total Revenue", "Operating Revenue"])
-        ttm_op = _ttm(q_inc, ["Operating Income", "EBIT"])
-        ttm_ni = _ttm(q_inc, ["Net Income", "Net Income Common Stockholders"])
+        ttm_rev = _ttm(q_inc, ["Total Revenue", "Operating Revenue"], start_col=0)
+        ttm_rev_prev = _ttm(q_inc, ["Total Revenue", "Operating Revenue"], start_col=4)
+        ttm_op = _ttm(q_inc, ["Operating Income", "EBIT"], start_col=0)
+        ttm_ni = _ttm(q_inc, ["Net Income", "Net Income Common Stockholders"], start_col=0)
+
+        ttm_rev_growth_yoy = (
+            round(((ttm_rev / ttm_rev_prev) - 1) * 100, 1)
+            if (ttm_rev and ttm_rev_prev and ttm_rev_prev > 0)
+            else None
+        )
+        q_rev_0, q_rev_prev = _val_yoy_pair(q_inc, ["Total Revenue", "Operating Revenue"], 0, 4)
+        q_rev_growth_yoy = (
+            round(((q_rev_0 / q_rev_prev) - 1) * 100, 1)
+            if (q_rev_0 and q_rev_prev)
+            else None
+        )
+        if ttm_rev_growth_yoy is not None:
+            out["ttm_rev_growth_yoy"] = ttm_rev_growth_yoy
+        if q_rev_growth_yoy is not None:
+            out["q_rev_growth_yoy"] = q_rev_growth_yoy
+
         if has_newer_q and (ttm_rev is not None or ttm_ni is not None):
-            last_ann_rev = _val(inc, ["Total Revenue", "Operating Revenue"], 0)
-            ttm_g = round(((ttm_rev / last_ann_rev) - 1) * 100, 1) if (ttm_rev and last_ann_rev and last_ann_rev > 0) else None
             annual_history.append({
                 "year": "TTM",
                 "revenue_b": round(ttm_rev / 1e9, 2) if ttm_rev is not None else None,
-                "rev_growth_pct": ttm_g,
+                "rev_growth_pct": ttm_rev_growth_yoy if ttm_rev_growth_yoy is not None else q_rev_growth_yoy,
                 "op_income_b": round(ttm_op / 1e9, 2) if ttm_op is not None else None,
                 "net_income_b": round(ttm_ni / 1e9, 2) if ttm_ni is not None else None,
                 "eps": None,
@@ -717,7 +753,24 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         gross_0 = _ttm(q_inc, ["Gross Profit"]) or _val(inc, ["Gross Profit"], 0)
         gross_1 = _val(inc, ["Gross Profit"], 1)
         ebit_0 = ttm_op if ttm_op is not None else _val(inc, ["Operating Income", "EBIT"], 0)
-        ebitda_0 = _ttm(q_inc, ["EBITDA", "Normalized EBITDA"]) or _val(inc, ["EBITDA", "Normalized EBITDA"], 0)
+
+        # Операционная EBITDA = Operating Income + D&A (исключает разовые неоперационные доходы)
+        ttm_da = (
+            _ttm(q_cf, ["Depreciation And Amortization", "Depreciation Amortization Depletion", "Depreciation"])
+            or _ttm(q_inc, ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"])
+        )
+        ann_da = (
+            _val(cf, ["Depreciation And Amortization", "Depreciation Amortization Depletion", "Depreciation"], 0)
+            or _val(inc, ["Reconciled Depreciation", "Depreciation And Amortization In Income Statement"], 0)
+        )
+        raw_ebitda_0 = _ttm(q_inc, ["Normalized EBITDA", "EBITDA"]) or _val(inc, ["Normalized EBITDA", "EBITDA"], 0)
+        if ttm_op is not None and ttm_da is not None:
+            ebitda_0 = ttm_op + abs(ttm_da)
+        elif ttm_op is None and ebit_0 is not None and ann_da is not None:
+            ebitda_0 = ebit_0 + abs(ann_da)
+        else:
+            ebitda_0 = raw_ebitda_0
+
         ni_0 = ttm_ni if ttm_ni is not None else _val(inc, ["Net Income", "Net Income Common Stockholders"], 0)
         ni_1 = _val(inc, ["Net Income", "Net Income Common Stockholders"], 1)
         tax_0 = _ttm(q_inc, ["Tax Provision"])
@@ -764,15 +817,14 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         out["fcf_positive"] = bool(fcf_0 is not None and fcf_0 > 0)
         out["div_paid"] = bool(div_paid_0 and abs(div_paid_0) > 0)
 
-        sh_0 = (
-            _val(q_inc, ["Diluted Average Shares", "Basic Average Shares"], 0)
-            or _val(q_bal, ["Ordinary Shares Number", "Share Issued"], 0)
-            or _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 0)
-            or _val(bal, ["Ordinary Shares Number", "Share Issued"], 0)
-        )
-        sh_1 = _val(inc, ["Diluted Average Shares", "Basic Average Shares"], 1) or _val(
-            bal, ["Ordinary Shares Number", "Share Issued"], 1
-        )
+        # Сопоставимое изменение числа акций YoY (одна и та же строка и отчётность)
+        sh_0, sh_1 = _val_yoy_pair(q_inc, ["Diluted Average Shares", "Basic Average Shares"], 0, 4)
+        if sh_0 is None:
+            sh_0, sh_1 = _val_yoy_pair(q_bal, ["Ordinary Shares Number", "Share Issued"], 0, 4)
+        if sh_0 is None:
+            sh_0, sh_1 = _val_yoy_pair(inc, ["Diluted Average Shares", "Basic Average Shares"], 0, 1)
+        if sh_0 is None:
+            sh_0, sh_1 = _val_yoy_pair(bal, ["Ordinary Shares Number", "Share Issued"], 0, 1)
 
         if rev_0 and rev_0 > 0:
             if gross_0 is not None:
@@ -903,8 +955,15 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             f_checks.append(1 if (lt_debt_0 / assets_a0) <= (lt_debt_1 / assets_1) else 0)
         if curr_a_a0 and curr_l_a0 and curr_a_1 and curr_l_1 and curr_l_a0 > 0 and curr_l_1 > 0:
             f_checks.append(1 if (curr_a_a0 / curr_l_a0) > (curr_a_1 / curr_l_1) else 0)
-        if sh_0 and sh_1:
-            f_checks.append(1 if sh_0 <= sh_1 * 1.005 else 0)
+
+        sh_a0, sh_a1 = _val_yoy_pair(inc, ["Diluted Average Shares", "Basic Average Shares"], 0, 1)
+        if sh_a0 is None:
+            sh_a0, sh_a1 = _val_yoy_pair(bal, ["Ordinary Shares Number", "Share Issued"], 0, 1)
+        if sh_a0 is None:
+            sh_a0, sh_a1 = sh_0, sh_1
+        if sh_a0 and sh_a1:
+            f_checks.append(1 if sh_a0 <= sh_a1 * 1.005 else 0)
+
         if gr_a0 is not None and gross_1 is not None and ann_r0 and rev_1 and ann_r0 > 0 and rev_1 > 0:
             f_checks.append(1 if (gr_a0 / ann_r0) > (gross_1 / rev_1) else 0)
         if ann_r0 and rev_1 and assets_a0 and assets_1 and assets_a0 > 0 and assets_1 > 0:
@@ -1370,13 +1429,33 @@ def _calc_technicals(df: pd.DataFrame) -> dict:
 def _calc_reverse_dcf(
     pe_ratio: float | None,
     forward_pe: float | None = None,
+    op_margin: float | None = None,
+    net_margin: float | None = None,
     discount_rate: float = 0.10,
     terminal_g: float = 0.03,
 ) -> dict | None:
     basis = "P/E (TTM)"
     target_pe = pe_ratio
-    if not target_pe or target_pe <= 0 or target_pe > 200:
-        if forward_pe and 0 < forward_pe <= 200:
+
+    has_valid_fpe = bool(forward_pe and 0 < forward_pe <= 200)
+    non_op_gain_distorted = bool(
+        op_margin is not None
+        and net_margin is not None
+        and op_margin > 0
+        and net_margin > op_margin * 1.05
+    )
+    one_off_dip_distorted = bool(
+        target_pe and target_pe > 0 and has_valid_fpe and target_pe > forward_pe * 2.5
+    )
+
+    if non_op_gain_distorted and has_valid_fpe:
+        target_pe = forward_pe
+        basis = "Forward P/E (в TTM есть разовые доходы)"
+    elif one_off_dip_distorted:
+        target_pe = forward_pe
+        basis = "Forward P/E (прогнозная прибыль)"
+    elif not target_pe or target_pe <= 0 or target_pe > 200:
+        if has_valid_fpe:
             target_pe = forward_pe
             basis = "Forward P/E (прогнозная прибыль)"
         else:
@@ -1966,6 +2045,20 @@ def _compute_company(display_ticker: str) -> dict:
         if k not in share_stats or share_stats[k] is None:
             share_stats[k] = v
 
+    # Единый YoY рост выручки для метрик, флагов и строки TTM в таблице
+    ttm_rev_yoy = _safe_num(
+        fh_metrics.get("revenueGrowthTTMYoy")
+        or deep.get("ttm_rev_growth_yoy")
+        or deep.get("q_rev_growth_yoy"),
+        1,
+    )
+    rev_growth_val = ttm_rev_yoy if ttm_rev_yoy is not None else _safe_num(deep.get("rev_growth"), 1)
+
+    annual_history = [dict(row) for row in deep.get("annual_history", [])]
+    for row in annual_history:
+        if row.get("year") == "TTM":
+            row["rev_growth_pct"] = ttm_rev_yoy
+
     metrics = {
         "pe": pe_val,
         "forward_pe": fpe_val,
@@ -1990,7 +2083,7 @@ def _compute_company(display_ticker: str) -> dict:
         "fcf_margin": _safe_num(deep.get("fcf_margin"), 1),
         "rd_pct": deep.get("rd_pct"),
         "tax_rate_pct": deep.get("tax_rate_pct"),
-        "rev_growth": _safe_num(fh_metrics.get("revenueGrowthTTMYoy") or deep.get("rev_growth"), 1),
+        "rev_growth": rev_growth_val,
         "debt_to_equity": _safe_num(deep.get("debt_to_equity") or fh_metrics.get("totalDebt/totalEquityQuarterly"), 2),
         "current_ratio": _safe_num(deep.get("current_ratio") or fh_metrics.get("currentRatioQuarterly"), 2),
         "interest_coverage": deep.get("interest_coverage"),
@@ -2028,7 +2121,12 @@ def _compute_company(display_ticker: str) -> dict:
     bal_sheet = deep.get("balance_sheet")
     share_chg = deep.get("share_change")
     scores = _score_company(metrics, sector, fin_fc if fin_fc else None, health_scores, bal_sheet)
-    rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"))
+    rev_dcf = _calc_reverse_dcf(
+        metrics.get("pe"),
+        metrics.get("forward_pe"),
+        op_margin=metrics.get("op_margin"),
+        net_margin=metrics.get("net_margin"),
+    )
     flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
 
     curated_profile = COMPANY_PROFILES.get(t) or COMPANY_PROFILES.get(display_ticker)
@@ -2079,7 +2177,7 @@ def _compute_company(display_ticker: str) -> dict:
         "health_scores": health_scores,
         "fair_value": fair_value,
         "metrics": metrics,
-        "annual_history": deep.get("annual_history", []),
+        "annual_history": annual_history,
         "cashflow_history": deep.get("cashflow_history", []),
         "balance_history": deep.get("balance_history", []),
         "balance_sheet": bal_sheet,
@@ -2102,7 +2200,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v6:{display_ticker}"
+    full_key = f"full_res_v7:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None:
         return cached
