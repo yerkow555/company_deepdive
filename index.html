@@ -178,16 +178,16 @@
     }
 
     .tabs-bar {
-      display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none;
+      display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none;
       background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 5px; margin-bottom: 12px; position: sticky; top: 6px; z-index: 25;
+      padding: 4px; margin-bottom: 12px; position: sticky; top: 6px; z-index: 25;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
     }
     .tabs-bar::-webkit-scrollbar { display: none; }
     .tab-btn {
       flex: 1 0 auto; background: transparent; border: none; color: var(--muted);
-      font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 10px;
-      cursor: pointer; transition: all 0.18s; white-space: nowrap;
+      font-size: 11.3px; font-weight: 700; padding: 7.5px 6.5px; border-radius: 10px;
+      cursor: pointer; transition: all 0.18s; white-space: nowrap; text-align: center;
     }
     .tab-btn.active { background: linear-gradient(120deg, #0ea5e9, #14b8a6); color: #03151a; }
     .tab-pane { display: none; }
@@ -269,7 +269,7 @@
 
     .earn-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
     .earn-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+    .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
     .pill.good { background: rgba(34, 197, 94, 0.16); color: var(--green); }
     .pill.bad { background: rgba(239, 68, 68, 0.16); color: var(--red); }
     .pill.mid { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
@@ -804,7 +804,7 @@
           <div class="stat-row"><span class="stat-k">FCF Payout Ratio (от своб. денег)</span><span id="mFcfPayout" class="stat-v">-</span></div>
           <div id="shareRow" class="stat-row" style="display:none;"><span class="stat-k">Байбэки / Размытие (YoY) <button class="help-dot" onclick="openGuide('buybacks')">?</button></span><span id="mShares" class="stat-v">-</span></div>
           <div class="stat-row"><span class="stat-k">Buyback Yield</span><span id="mBuybackY" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield" class="stat-v c-cyan">-</span></div>
+          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield" class="stat-v">-</span></div>
         </div>
       </div>
 
@@ -949,6 +949,19 @@
       { id: "tech", title: "График цены и теханализ", text: "Переключайте периоды 1М/6М/1Г/5Л. Дневные SMA 50/200 показывают тренд, RSI(14) перекупленность (>70) или перепроданность (<30), MACD импульс.", ex: "Помогает не покупать сильный бизнес на локальном пике." }
     ];
 
+    const NEWS_BRAND_ALIASES = {
+      GOOGL: ["google", "alphabet", "youtube", "waymo", "gemini", "deepmind"],
+      GOOG: ["google", "alphabet", "youtube", "waymo", "gemini", "deepmind"],
+      META: ["meta", "facebook", "instagram", "whatsapp", "threads"],
+      AMZN: ["amazon", "aws", "prime", "kuiper"],
+      MSFT: ["microsoft", "azure", "xbox", "copilot", "windows"],
+      AAPL: ["apple", "iphone", "ipad", "mac", "tim cook"],
+      NVDA: ["nvidia", "blackwell", "cuda", "jensen huang"],
+      TSLA: ["tesla", "musk", "cybertruck", "robotaxi"],
+      AVGO: ["broadcom", "vmware"],
+      AMD: ["amd", "ryzen", "epyc", "instinct"],
+    };
+
     let charts = { target: null, fin: null, cf: null, cd: null, price: null };
     let lastCompanyData = null;
     let currentTab = "overview";
@@ -977,7 +990,13 @@
 
     function switchTab(tabId) {
       currentTab = tabId;
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const isActive = b.dataset.tab === tabId;
+        b.classList.toggle("active", isActive);
+        if (isActive) {
+          b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      });
       document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabId));
       requestAnimationFrame(() => renderChartsForTab(tabId));
     }
@@ -1095,7 +1114,52 @@
     function fmt(val, suffix = "", digits = 1) {
       if (val === null || val === undefined) return "-";
       const num = Number(val);
+      if (Number.isNaN(num)) return "-";
       return (Number.isInteger(num) && digits === 0 ? num : num.toFixed(digits)) + suffix;
+    }
+
+    function fmtMoney(val, sign, unit = "", digits = 2) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      const num = Number(val);
+      const neg = num < 0 ? "-" : "";
+      return `${neg}${sign}${Math.abs(num).toFixed(digits)}${unit ? " " + unit : ""}`;
+    }
+
+    function fmtSignedMoney(val, sign, unit = "", digits = 2) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+      const num = Number(val);
+      const pref = num > 0 ? "+" : (num < 0 ? "-" : "");
+      return `${pref}${sign}${Math.abs(num).toFixed(digits)}${unit ? " " + unit : ""}`;
+    }
+
+    function fmtSharesM(valM) {
+      if (valM === null || valM === undefined || Number.isNaN(Number(valM))) return "-";
+      const num = Number(valM);
+      if (Math.abs(num) >= 1000) return `${(num / 1000).toFixed(2)} млрд`;
+      return `${num.toFixed(2)} млн`;
+    }
+
+    function filterRelevantNews(newsList, ticker, name) {
+      if (!Array.isArray(newsList) || !newsList.length) return [];
+      const stop = new Set(["inc", "corp", "corporation", "ltd", "plc", "holdings", "holding", "group", "company", "class", "common", "stock", "the", "and"]);
+      const sym = String(ticker || "").toUpperCase().split(".")[0];
+      const keywords = new Set();
+      if (sym.length >= 2) keywords.add(sym.toLowerCase());
+      (NEWS_BRAND_ALIASES[sym] || []).forEach(w => keywords.add(w));
+      String(name || "").toLowerCase().replace(/[^a-zа-я0-9\s]/gi, " ").split(/\s+/).forEach(w => {
+        if (w.length >= 3 && !stop.has(w)) keywords.add(w);
+      });
+
+      const relevant = [];
+      const other = [];
+      for (const item of newsList) {
+        const hl = String(item.headline || "").toLowerCase();
+        const isHit = Array.from(keywords).some(k => hl.includes(k));
+        if (isHit) relevant.push(item);
+        else other.push(item);
+      }
+      if (relevant.length >= 2) return relevant.slice(0, 6);
+      return relevant.concat(other).slice(0, 6);
     }
 
     function barColor(score) {
@@ -1183,6 +1247,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
             x: { ticks: { color: c.tick, maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
@@ -1214,6 +1279,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 11, font: { size: 11 } } } },
           scales: {
             x: { ticks: { color: c.tick, font: { size: 11 } }, grid: { display: false } },
@@ -1246,6 +1312,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
             x: { stacked: true, ticks: { color: c.tick, font: { size: 11 } }, grid: { display: false } },
@@ -1278,6 +1345,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
             x: { stacked: true, ticks: { color: c.tick, font: { size: 11 } }, grid: { display: false } },
@@ -1332,18 +1400,18 @@
 
       const sign = d.currency_sign || "$";
       document.getElementById("cName").textContent = `${d.name} (${d.ticker})`;
-      const mcapTxt = d.market_cap_b ? ` · Кап-ция: ${sign}${d.market_cap_b} млрд` : "";
+      const mcapTxt = d.market_cap_b ? ` · Кап-ция: ${fmtMoney(d.market_cap_b, sign, "млрд", 2)}` : "";
       document.getElementById("cMeta").textContent = `${d.sector}${mcapTxt}`;
       document.getElementById("cMarket").textContent = d.market;
 
       const priceRow = document.getElementById("priceRow");
       if (d.price !== null && d.price !== undefined) {
         priceRow.style.display = "flex";
-        document.getElementById("cPrice").textContent = `${sign}${d.price}`;
+        document.getElementById("cPrice").textContent = fmtMoney(d.price, sign, "", 2);
         const chgEl = document.getElementById("cChg");
         if (d.change_pct !== null && d.change_pct !== undefined) {
           chgEl.style.display = "inline-block";
-          chgEl.textContent = `${d.change_pct >= 0 ? "+" : ""}${d.change_pct}%`;
+          chgEl.textContent = `${d.change_pct >= 0 ? "+" : ""}${Number(d.change_pct).toFixed(2)}%`;
           chgEl.className = "ch-chg " + (d.change_pct >= 0 ? "up" : "dn");
         } else {
           chgEl.style.display = "none";
@@ -1365,8 +1433,8 @@
       const rangeWrap = document.getElementById("rangeWrap");
       if (d.technicals && d.technicals.low_52w && d.technicals.high_52w) {
         rangeWrap.style.display = "block";
-        document.getElementById("rLow").textContent = `52W Мин: ${sign}${d.technicals.low_52w}`;
-        document.getElementById("rHigh").textContent = `52W Макс: ${sign}${d.technicals.high_52w}`;
+        document.getElementById("rLow").textContent = `52W Мин: ${fmtMoney(d.technicals.low_52w, sign, "", 2)}`;
+        document.getElementById("rHigh").textContent = `52W Макс: ${fmtMoney(d.technicals.high_52w, sign, "", 2)}`;
         document.getElementById("rDot").style.left = `${d.technicals.pos_52w_pct}%`;
       } else {
         rangeWrap.style.display = "none";
@@ -1435,7 +1503,7 @@
         hsCards.push(`
           <div class="health-box">
             <div class="hb-k"><span>Altman Z-Score</span><button class="help-dot" onclick="openGuide('altman')">?</button></div>
-            <div class="hb-v ${cls}">${hs.altman_z.score}</div>
+            <div class="hb-v ${cls}">${Number(hs.altman_z.score).toFixed(2)}</div>
             <div class="hb-s ${cls}">${esc(hs.altman_z.zone)}</div>
           </div>
         `);
@@ -1477,7 +1545,7 @@
         dcfBox.style.display = "none";
       }
 
-      document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? `${sign}${m.ev_b} млрд` : "-";
+      document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? fmtMoney(m.ev_b, sign, "млрд", 2) : "-";
       document.getElementById("mEvEbitda").textContent = fmt(m.ev_ebitda, "x");
       document.getElementById("mEvSales").textContent = fmt(m.ev_sales, "x", 2);
       document.getElementById("mEvFcf").textContent = fmt(m.ev_fcf, "x");
@@ -1505,7 +1573,7 @@
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
             <div>
               <div style="font-size:12px;color:var(--muted);">Средняя целевая цена</div>
-              <div style="font-size:22px;font-weight:800;">${esc(sign)}${pt.mean}</div>
+              <div style="font-size:22px;font-weight:800;">${esc(fmtMoney(pt.mean, sign, "", 2))}</div>
             </div>
             <div class="stat-v ${clsMean}" style="font-size:14px;">${upMean >= 0 ? "+" : ""}${upMean}% от текущей цены</div>
           </div>
@@ -1514,17 +1582,17 @@
         document.getElementById("targetGrid").innerHTML = `
           <div class="target-cell">
             <div class="tg-k">Мин. цель</div>
-            <div class="tg-v">${pt.low ? esc(sign) + pt.low : "-"}</div>
+            <div class="tg-v">${pt.low ? esc(fmtMoney(pt.low, sign, "", 2)) : "-"}</div>
             <div class="tg-s ${pt.upside_low_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_low_pct)}</div>
           </div>
           <div class="target-cell mid">
             <div class="tg-k">Медиана</div>
-            <div class="tg-v">${esc(sign)}${medVal}</div>
+            <div class="tg-v">${esc(fmtMoney(medVal, sign, "", 2))}</div>
             <div class="tg-s ${clsMedian}">${fmtUp(upMedian)}</div>
           </div>
           <div class="target-cell">
             <div class="tg-k">Макс. цель</div>
-            <div class="tg-v">${pt.high ? esc(sign) + pt.high : "-"}</div>
+            <div class="tg-v">${pt.high ? esc(fmtMoney(pt.high, sign, "", 2)) : "-"}</div>
             <div class="tg-s ${pt.upside_high_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_high_pct)}</div>
           </div>
         `;
@@ -1549,10 +1617,10 @@
           `;
         };
         const items = [];
-        if (ff.rev_curr_y) items.push(cell("Выручка (тек. год)", `${sign}${ff.rev_curr_y.avg_b} млрд`, ff.rev_curr_y.growth_pct));
-        if (ff.rev_next_y) items.push(cell("Выручка (след. год)", `${sign}${ff.rev_next_y.avg_b} млрд`, ff.rev_next_y.growth_pct));
-        if (ff.eps_curr_y) items.push(cell("EPS (тек. год)", `${sign}${ff.eps_curr_y.avg}`, ff.eps_curr_y.growth_pct));
-        if (ff.eps_next_y) items.push(cell("EPS (след. год)", `${sign}${ff.eps_next_y.avg}`, ff.eps_next_y.growth_pct));
+        if (ff.rev_curr_y) items.push(cell("Выручка (тек. год)", fmtMoney(ff.rev_curr_y.avg_b, sign, "млрд", 2), ff.rev_curr_y.growth_pct));
+        if (ff.rev_next_y) items.push(cell("Выручка (след. год)", fmtMoney(ff.rev_next_y.avg_b, sign, "млрд", 2), ff.rev_next_y.growth_pct));
+        if (ff.eps_curr_y) items.push(cell("EPS (тек. год)", fmtMoney(ff.eps_curr_y.avg, sign, "", 2), ff.eps_curr_y.growth_pct));
+        if (ff.eps_next_y) items.push(cell("EPS (след. год)", fmtMoney(ff.eps_next_y.avg, sign, "", 2), ff.eps_next_y.growth_pct));
         document.getElementById("finForecastGrid").innerHTML = `<div class="kpi-grid" style="margin-bottom:0;">${items.join("")}</div>`;
       } else {
         ffWrap.style.display = "none";
@@ -1619,10 +1687,10 @@
           return `
             <tr class="${r.year === 'TTM' ? 'peer-row-cur' : ''}">
               <td>${esc(r.year)}</td>
-              <td>${r.revenue_b !== null ? esc(sign) + r.revenue_b + "B" : "-"}</td>
+              <td>${r.revenue_b !== null ? esc(fmtMoney(r.revenue_b, sign, "", 2)) + "B" : "-"}</td>
               <td class="${gCls}">${esc(gTxt)}</td>
-              <td>${r.op_income_b !== null ? esc(sign) + r.op_income_b + "B" : "-"}</td>
-              <td>${r.net_income_b !== null ? esc(sign) + r.net_income_b + "B" : "-"}</td>
+              <td>${r.op_income_b !== null ? esc(fmtMoney(r.op_income_b, sign, "", 2)) + "B" : "-"}</td>
+              <td>${r.net_income_b !== null ? esc(fmtMoney(r.net_income_b, sign, "", 2)) + "B" : "-"}</td>
             </tr>
           `;
         }).join("");
@@ -1642,26 +1710,26 @@
       if (d.balance_sheet && (d.balance_sheet.cash_b > 0 || d.balance_sheet.debt_b > 0)) {
         const bs = d.balance_sheet;
         const isNetCash = bs.net_cash_b >= 0;
-        const netTxt = `${isNetCash ? "+" : ""}${bs.net_cash_b} млрд`;
+        const netDisplay = fmtSignedMoney(bs.net_cash_b, sign, "млрд", 2);
         const asOfTxt = bs.as_of ? ` (отчёт ${bs.as_of})` : "";
         cdWrap.style.display = "block";
         document.getElementById("cashDebtHeader").innerHTML = `
           <div class="cd-head">
-            <strong style="font-size:13.5px;">${esc(bs.status)}: ${esc(sign)}${esc(netTxt)}</strong>
+            <strong style="font-size:13.5px;">${esc(bs.status)}: ${esc(netDisplay)}</strong>
             <span class="pill ${isNetCash ? "good" : "mid"}">${isNetCash ? "Запас прочности" : "Есть чистый долг"}</span>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
-            <span>Кэш: <strong class="c-green">${esc(sign)}${bs.cash_b} млрд</strong></span>
-            <span>Долг: <strong class="c-amber">${esc(sign)}${bs.debt_b} млрд</strong></span>
+            <span>Кэш: <strong class="c-green">${esc(fmtMoney(bs.cash_b, sign, "млрд", 2))}</strong></span>
+            <span>Долг: <strong class="c-amber">${esc(fmtMoney(bs.debt_b, sign, "млрд", 2))}</strong></span>
           </div>
           ${asOfTxt ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Актуальный баланс${esc(asOfTxt)}</div>` : ""}
         `;
         const extraRows = [];
         if (bs.working_capital_b !== null && bs.working_capital_b !== undefined) {
-          extraRows.push(`<div class="stat-row"><span class="stat-k">Оборотный капитал (Working Capital)</span><span class="stat-v">${esc(sign)}${bs.working_capital_b} млрд</span></div>`);
+          extraRows.push(`<div class="stat-row"><span class="stat-k">Оборотный капитал (Working Capital)</span><span class="stat-v">${esc(fmtMoney(bs.working_capital_b, sign, "млрд", 2))}</span></div>`);
         }
         if (bs.equity_b !== null && bs.equity_b !== undefined) {
-          extraRows.push(`<div class="stat-row"><span class="stat-k">Собственный капитал (Book Value)</span><span class="stat-v">${esc(sign)}${bs.equity_b} млрд</span></div>`);
+          extraRows.push(`<div class="stat-row"><span class="stat-k">Собственный капитал (Book Value)</span><span class="stat-v">${esc(fmtMoney(bs.equity_b, sign, "млрд", 2))}</span></div>`);
         }
         document.getElementById("cashDebtExtra").innerHTML = extraRows.length
           ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:4px;">${extraRows.join("")}</div>`
@@ -1705,9 +1773,17 @@
       }
 
       const byEl = document.getElementById("mBuybackY");
-      byEl.textContent = m.buyback_yield !== null && m.buyback_yield !== undefined ? `${m.buyback_yield > 0 ? "+" : ""}${m.buyback_yield}%` : "-";
-      byEl.className = "stat-v " + (m.buyback_yield > 0 ? "c-green" : (m.buyback_yield < -1 ? "c-red" : ""));
-      document.getElementById("mShYield").textContent = m.shareholder_yield !== null && m.shareholder_yield !== undefined ? `${m.shareholder_yield > 0 ? "+" : ""}${m.shareholder_yield}%` : "-";
+      byEl.textContent = m.buyback_yield !== null && m.buyback_yield !== undefined ? `${m.buyback_yield > 0 ? "+" : ""}${Number(m.buyback_yield).toFixed(2)}%` : "-";
+      byEl.className = "stat-v " + (m.buyback_yield > 0 ? "c-green" : (m.buyback_yield < -0.5 ? "c-red" : ""));
+
+      const shYEl = document.getElementById("mShYield");
+      if (m.shareholder_yield !== null && m.shareholder_yield !== undefined) {
+        shYEl.textContent = `${m.shareholder_yield > 0 ? "+" : ""}${Number(m.shareholder_yield).toFixed(2)}%`;
+        shYEl.className = "stat-v " + (m.shareholder_yield > 0 ? "c-green" : (m.shareholder_yield < 0 ? "c-red" : "c-cyan"));
+      } else {
+        shYEl.textContent = "-";
+        shYEl.className = "stat-v";
+      }
 
       // 5. РЫНОК И ТЕХ.
       const peersWrap = document.getElementById("peersWrap");
@@ -1745,12 +1821,12 @@
       if (ss && Object.keys(ss).length) {
         shortWrap.style.display = "block";
         const rows = [];
-        if (ss.short_pct_float !== undefined) rows.push(["Шорт % от Float", `${ss.short_pct_float}%`]);
-        if (ss.short_shares_m !== undefined) rows.push(["Акций в шорте (Short Interest)", `${ss.short_shares_m} млн`]);
-        if (ss.days_to_cover !== undefined) rows.push(["Short Ratio (Days to Cover)", `${ss.days_to_cover} дн.`]);
-        if (ss.inst_pct !== undefined) rows.push(["Доля институционалов", `${ss.inst_pct}%`]);
-        if (ss.insider_pct !== undefined) rows.push(["Доля инсайдеров", `${ss.insider_pct}%`]);
-        if (ss.float_m !== undefined) rows.push(["Акций в свободном обращении (Float)", `${ss.float_m} млн`]);
+        if (ss.short_pct_float !== undefined && ss.short_pct_float !== null) rows.push(["Шорт % от Float", `${Number(ss.short_pct_float).toFixed(2)}%`]);
+        if (ss.short_shares_m !== undefined && ss.short_shares_m !== null) rows.push(["Акций в шорте (Short Interest)", fmtSharesM(ss.short_shares_m)]);
+        if (ss.days_to_cover !== undefined && ss.days_to_cover !== null) rows.push(["Short Ratio (Days to Cover)", `${Number(ss.days_to_cover).toFixed(2)} дн.`]);
+        if (ss.inst_pct !== undefined && ss.inst_pct !== null) rows.push(["Доля институционалов", `${Number(ss.inst_pct).toFixed(1)}%`]);
+        if (ss.insider_pct !== undefined && ss.insider_pct !== null) rows.push(["Доля инсайдеров", `${Number(ss.insider_pct).toFixed(2)}%`]);
+        if (ss.float_m !== undefined && ss.float_m !== null) rows.push(["Акций в свободном обращении (Float)", fmtSharesM(ss.float_m)]);
         document.getElementById("shortBlock").innerHTML = rows.map(([k, v]) => `
           <div class="stat-row"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>
         `).join("");
@@ -1763,19 +1839,18 @@
         const ins = d.insiders;
         insWrap.style.display = "block";
         const toneCls = ins.tone === "good" ? "good" : (ins.tone === "warn" ? "bad" : "mid");
-        const netUsdSign = ins.net_usd_m >= 0 ? "+" : "";
         document.getElementById("insidersBlock").innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
             <strong style="font-size:13.5px;">${esc(ins.verdict)}</strong>
-            <span class="pill ${toneCls}">${netUsdSign}$${ins.net_usd_m} млн</span>
+            <span class="pill ${toneCls}">${esc(fmtSignedMoney(ins.net_usd_m, "$", "млн", 2))}</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Покупки на рынке (код P)</span>
-            <span class="stat-v c-green">$${ins.buy_usd_m} млн (${ins.buy_cnt} сд.)</span>
+            <span class="stat-v c-green">${esc(fmtMoney(ins.buy_usd_m, "$", "млн", 2))} (${ins.buy_cnt} сд.)</span>
           </div>
           <div class="stat-row">
             <span class="stat-k">Продажи на рынке (код S)</span>
-            <span class="stat-v c-red">$${ins.sell_usd_m} млн (${ins.sell_cnt} сд.)</span>
+            <span class="stat-v c-red">${esc(fmtMoney(ins.sell_usd_m, "$", "млн", 2))} (${ins.sell_cnt} сд.)</span>
           </div>
           <div style="font-size:11px;color:var(--muted);margin-top:8px;">
             Учтены только открытые рыночные сделки за ${ins.period_months || 12} мес. без опционов и RSU-грантов.
@@ -1790,7 +1865,7 @@
         const t = d.technicals;
         techWrap.style.display = "block";
         document.getElementById("tTrend").textContent = t.trend;
-        document.getElementById("tSma").textContent = `SMA50: ${t.sma50 || "-"} · SMA200: ${t.sma200 || "-"}`;
+        document.getElementById("tSma").textContent = `SMA50: ${t.sma50 !== null && t.sma50 !== undefined ? Number(t.sma50).toFixed(2) : "-"} · SMA200: ${t.sma200 !== null && t.sma200 !== undefined ? Number(t.sma200).toFixed(2) : "-"}`;
         document.getElementById("tRsi").textContent = t.rsi14;
         document.getElementById("tRsi").className = "tc-v " + (t.rsi14 >= 70 ? "c-red" : (t.rsi14 <= 30 ? "c-green" : "c-cyan"));
         document.getElementById("tRsiTag").textContent = t.rsi_tag;
@@ -1805,15 +1880,16 @@
           c52El.textContent = "-";
           c52El.className = "tc-v";
         }
-        document.getElementById("tVol20").textContent = t.avg_vol_20d_m ? `Ср. объём (20д): ${t.avg_vol_20d_m}M` : `Позиция в 52W: ${t.pos_52w_pct}%`;
+        document.getElementById("tVol20").textContent = t.avg_vol_20d_m ? `Ср. объём (20д): ${Number(t.avg_vol_20d_m).toFixed(2)}M` : `Позиция в 52W: ${t.pos_52w_pct}%`;
       } else {
         techWrap.style.display = "none";
       }
 
       const newsWrap = document.getElementById("newsWrap");
-      if (d.news && d.news.length) {
+      const filteredNews = filterRelevantNews(d.news, d.ticker, d.name);
+      if (filteredNews.length) {
         newsWrap.style.display = "block";
-        document.getElementById("newsBlock").innerHTML = d.news.map(n => `
+        document.getElementById("newsBlock").innerHTML = filteredNews.map(n => `
           <a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener">
             <div class="news-title">${esc(n.headline)}</div>
             <div class="news-meta">${esc(n.source)}${n.date ? " · " + esc(n.date) : ""}</div>
@@ -1831,10 +1907,10 @@
         ["Сектор / Индустрия", d.sector],
         ["Валюта отчётности", d.currency],
       ];
-      if (cp.country) passRows.push(["Страна", cp.city ? `${cp.country},${cp.city}` : cp.country]);
+      if (cp.country) passRows.push(["Страна", cp.city ? `${cp.country}, ${cp.city}` : cp.country]);
       if (cp.ipo) passRows.push(["Дата IPO", cp.ipo]);
       if (cp.employees) passRows.push(["Сотрудники", cp.employees.toLocaleString("ru-RU")]);
-      if (m.beta !== null && m.beta !== undefined) passRows.push(["Бета (5Y)", String(m.beta)]);
+      if (m.beta !== null && m.beta !== undefined) passRows.push(["Бета (5Y)", Number(m.beta).toFixed(2)]);
 
       let webHtml = "";
       if (cp.website) {
