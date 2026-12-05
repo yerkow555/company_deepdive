@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import gc
-import html as html_lib
+from html.parser import HTMLParser
 import json
 import logging
 import math
@@ -36,13 +36,14 @@ DB_PATH = Path(__file__).resolve().parent / "cache.db"
 # Ограничитель одновременных тяжёлых расчётов (защита от 502 / Out of Memory на 512 МБ)
 _HEAVY_SEM = threading.Semaphore(2)
 FULL_RESULT_TTL_SEC = 300       # 5 минут кэш готового ответа по тикеру
-PARTIAL_DEEP_TTL_SEC = 900      # 15 минут кэш, если часть блоков Yahoo не доехала
+PARTIAL_DEEP_TTL_SEC = 900      # 15 минут кэш, если часть блоков не доехала
 PARTIAL_FULL_TTL_SEC = 60       # 60 секунд кэш итогового ответа при неполных данных
 
 _YF_LOCK = threading.Lock()
 _YF_SESS = None
 _YF_CRUMB = None
 _YF_CRUMB_TS = 0.0
+_YF_RATE_LIMIT_UNTIL = 0.0
 
 _BROWSER_HEADERS = {
     "User-Agent": (
@@ -340,6 +341,69 @@ def _cache_set(key: str, data) -> None:
         )
 
 
+# ---------------- HTML-парсер таблиц ----------------
+
+class _TableExtractor(HTMLParser):
+    """
+    Извлекает все HTML-таблицы как список словарей {class, rows}.
+    В отличие от regex, корректно игнорирует теги <table>/<td> внутри атрибутов
+    вроде Finviz data-boxover="...<table>...</table>...".
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables: list[dict] = []
+        self._stack: list[dict] = []
+        self._cur_cell: list[str] | None = None
+
+    def _flush_cell(self):
+        if self._cur_cell is not None:
+            if self._stack and self._stack[-1]["rows"]:
+                text = re.sub(r"\s+", " ", "".join(self._cur_cell)).strip()
+                self._stack[-1]["rows"][-1].append(text)
+            self._cur_cell = None
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t == "table":
+            self._flush_cell()
+            attr_d = dict(attrs)
+            self._stack.append({"class": attr_d.get("class") or "", "rows": []})
+        elif t == "tr" and self._stack:
+            self._flush_cell()
+            self._stack[-1]["rows"].append([])
+        elif t in ("td", "th") and self._stack:
+            self._flush_cell()
+            if not self._stack[-1]["rows"]:
+                self._stack[-1]["rows"].append([])
+            self._cur_cell = []
+
+    def handle_data(self, data):
+        if self._cur_cell is not None:
+            self._cur_cell.append(data)
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ("td", "th"):
+            self._flush_cell()
+        elif t == "tr":
+            self._flush_cell()
+        elif t == "table" and self._stack:
+            self._flush_cell()
+            tbl = self._stack.pop()
+            rows = [r for r in tbl["rows"] if any(c for c in r)]
+            if rows:
+                tbl["rows"] = rows
+                self.tables.append(tbl)
+
+
+def _extract_html_tables(html_text: str) -> list[dict]:
+    parser = _TableExtractor()
+    parser.feed(html_text)
+    parser.close()
+    return parser.tables
+
+
 # ---------------- Вспомогательные функции ----------------
 
 def _safe_num(val, digits=1):
@@ -380,7 +444,7 @@ def _parse_float_str(s: str | None) -> float | None:
 def _parse_abbrev_millions(s: str | None) -> float | None:
     if not s:
         return None
-    txt = str(s).strip().upper().replace(",", "")
+    txt = str(s).strip().upper().replace(",", "").replace("$", "").strip()
     m = re.match(r"^(-?[\d.]+)\s*([TBMK])?$", txt)
     if not m:
         return None
@@ -395,6 +459,26 @@ def _parse_abbrev_millions(s: str | None) -> float | None:
     if unit == "K":
         return round(num / 1000.0, 3)
     return round(num / 1e6, 2) if abs(num) > 1e5 else round(num, 2)
+
+
+def _parse_abbrev_billions(s: str | None) -> float | None:
+    if not s:
+        return None
+    txt = str(s).strip().upper().replace(",", "").replace("$", "").replace("€", "").replace("£", "").strip()
+    m = re.match(r"^(-?[\d.]+)\s*([TBMK])?$", txt)
+    if not m:
+        return None
+    num = float(m.group(1))
+    unit = m.group(2) or ""
+    if unit == "T":
+        return round(num * 1000.0, 2)
+    if unit == "B":
+        return round(num, 2)
+    if unit == "M":
+        return round(num / 1000.0, 3)
+    if unit == "K":
+        return round(num / 1e6, 4)
+    return round(num / 1e9, 2) if abs(num) > 1e6 else round(num, 2)
 
 
 def _fmt_split_ratio(val: float) -> str:
@@ -422,10 +506,16 @@ def _http_get_chrome(url: str, timeout: int = 8):
     return requests.get(url, headers=_BROWSER_HEADERS, timeout=timeout)
 
 
+def _is_yahoo_rate_limited() -> bool:
+    return time.time() < _YF_RATE_LIMIT_UNTIL
+
+
 def _get_yf_session_and_crumb(force_refresh: bool = False):
-    """Кэшированная в памяти сессия + crumb для Yahoo Finance quoteSummary."""
-    global _YF_SESS, _YF_CRUMB, _YF_CRUMB_TS
+    """Кэшированная в памяти сессия + crumb для Yahoo Finance quoteSummary с 10-мин паузой при 429."""
+    global _YF_SESS, _YF_CRUMB, _YF_CRUMB_TS, _YF_RATE_LIMIT_UNTIL
     with _YF_LOCK:
+        if time.time() < _YF_RATE_LIMIT_UNTIL:
+            return None, None
         if (
             not force_refresh
             and _YF_SESS is not None
@@ -441,17 +531,19 @@ def _get_yf_session_and_crumb(force_refresh: bool = False):
                 sess = requests.Session()
                 sess.headers.update(_BROWSER_HEADERS)
 
-            # 1. Получаем базовые cookie Yahoo
             try:
                 sess.get("https://fc.yahoo.com", timeout=6)
             except Exception:
                 pass
 
-            # 2. Получаем crumb
             crumb = None
+            got_429 = False
             for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
                 try:
                     r = sess.get(f"https://{host}/v1/test/getcrumb", timeout=6)
+                    if r.status_code == 429:
+                        got_429 = True
+                        break
                     txt = (r.text or "").strip()
                     if r.status_code == 200 and txt and "<" not in txt and "{" not in txt and len(txt) < 64:
                         crumb = txt
@@ -464,7 +556,13 @@ def _get_yf_session_and_crumb(force_refresh: bool = False):
                 _YF_CRUMB = crumb
                 _YF_CRUMB_TS = time.time()
                 return _YF_SESS, _YF_CRUMB
-            logger.warning("[yahoo_qs] unable to obtain crumb")
+
+            if got_429:
+                _YF_RATE_LIMIT_UNTIL = time.time() + 600
+                logger.warning("[yahoo_qs] getcrumb HTTP 429 -> cooldown 600s, switching to Finviz/StockAnalysis")
+            else:
+                _YF_RATE_LIMIT_UNTIL = time.time() + 180
+                logger.warning("[yahoo_qs] unable to obtain crumb -> cooldown 180s")
         except Exception as e:
             logger.warning("[yahoo_qs] session init error: %s", e)
 
@@ -476,6 +574,10 @@ def _fetch_yahoo_quote_summary(symbol: str) -> dict:
     Один объединённый запрос к Yahoo v10 quoteSummary вместо 4 отдельных вызовов yfinance.
     Возвращает financialData, defaultKeyStatistics, earningsTrend, assetProfile, summaryDetail.
     """
+    global _YF_RATE_LIMIT_UNTIL
+    if _is_yahoo_rate_limited():
+        return {}
+
     modules = "financialData,defaultKeyStatistics,earningsTrend,assetProfile,summaryDetail"
     for attempt in range(2):
         sess, crumb = _get_yf_session_and_crumb(force_refresh=(attempt == 1))
@@ -493,15 +595,14 @@ def _fetch_yahoo_quote_summary(symbol: str) -> dict:
                     res = (payload.get("quoteSummary") or {}).get("result") or []
                     if res and isinstance(res[0], dict):
                         return res[0]
-                    logger.warning("[yahoo_qs] %s empty result from %s", symbol, host)
+                    return {}
+                if resp.status_code == 429:
+                    _YF_RATE_LIMIT_UNTIL = time.time() + 600
+                    logger.warning("[yahoo_qs] %s HTTP 429 -> cooldown 600s", symbol)
                     return {}
                 if resp.status_code in (401, 403):
                     logger.warning("[yahoo_qs] %s HTTP %s on %s (attempt %s)", symbol, resp.status_code, host, attempt + 1)
-                    break  # переходим к обновлению crumb
-                if resp.status_code == 429:
-                    logger.warning("[yahoo_qs] %s HTTP 429 rate-limited on %s", symbol, host)
-                    continue
-                logger.warning("[yahoo_qs] %s HTTP %s on %s", symbol, resp.status_code, host)
+                    break
             except Exception as e:
                 logger.warning("[yahoo_qs] %s request error on %s: %s", symbol, host, e)
     return {}
@@ -543,10 +644,10 @@ def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | Non
 
 def _fetch_finviz_snapshot(symbol: str) -> dict:
     """
-    Парсер сводной таблицы Finviz через curl_cffi Chrome-impersonation (кэш 12 часов).
-    Источник для Forward P/E, PEG, Target Price, Dividend %, Short Float/Interest, Beta, Employees, EPS next Y.
+    Парсер сводной таблицы Finviz через curl_cffi + HTMLParser (кэш 12 часов).
+    Устойчив к вложенным <table> внутри атрибутов data-boxover.
     """
-    cache_key = f"fv_snap_v2:{symbol}"
+    cache_key = f"fv_snap_v3:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)
     if cached is not None:
         return cached
@@ -561,23 +662,29 @@ def _fetch_finviz_snapshot(symbol: str) -> dict:
             logger.warning("[finviz] %s failed: HTTP %s", symbol, status_code)
             return out
 
-        m_tbl = re.search(
-            r'<table[^>]*class="[^"]*snapshot-table2[^"]*"[^>]*>(.*?)</table>',
-            body,
-            re.DOTALL | re.IGNORECASE,
-        )
-        if not m_tbl:
-            logger.warning("[finviz] %s snapshot table not found (len=%s)", symbol, len(body))
+        tables = _extract_html_tables(body)
+        target_tbl = None
+        for tbl in tables:
+            if "snapshot-table2" in tbl["class"].lower():
+                target_tbl = tbl
+                break
+        if target_tbl is None:
+            for tbl in tables:
+                flat = " ".join(c for r in tbl["rows"] for c in r)
+                if "Target Price" in flat and "Forward P/E" in flat:
+                    target_tbl = tbl
+                    break
+
+        if not target_tbl:
+            logger.warning("[finviz] %s snapshot-table2 not found (tables=%s, len=%s)", symbol, len(tables), len(body))
             return out
 
         kv = {}
         kv_all: dict[str, list[str]] = {}
-        for row_html in re.findall(r"<tr[^>]*>(.*?)</tr>", m_tbl.group(1), re.DOTALL | re.IGNORECASE):
-            cells = re.findall(r"<td[^>]*>(.*?)</td>", row_html, re.DOTALL | re.IGNORECASE)
-            clean = [html_lib.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in cells]
-            for i in range(0, len(clean) - 1, 2):
-                k = clean[i]
-                v = clean[i + 1]
+        for row in target_tbl["rows"]:
+            for i in range(0, len(row) - 1, 2):
+                k = row[i].strip()
+                v = row[i + 1].strip()
                 if k:
                     if k not in kv:
                         kv[k] = v
@@ -614,14 +721,12 @@ def _fetch_finviz_snapshot(symbol: str) -> dict:
         if beta is not None:
             out["beta"] = beta
 
-        # Число сотрудников (резерв для Профиля)
         emp_raw = kv.get("Employees")
         if emp_raw and emp_raw != "-":
             emp_v = _parse_float_str(emp_raw)
             if emp_v and emp_v > 0:
                 out["employees"] = int(emp_v)
 
-        # Прогноз EPS next Y (в Finviz ключ "EPS next Y" встречается дважды: число в $ и рост в %)
         eps_next_vals = kv_all.get("EPS next Y", [])
         fv_eps_next = {}
         for raw_v in eps_next_vals:
@@ -640,7 +745,6 @@ def _fetch_finviz_snapshot(symbol: str) -> dict:
                 "growth_pct": fv_eps_next.get("growth_pct"),
             }
 
-        # Дивиденды: в Finviz бывает "Dividend %" или "Dividend TTM" формата "0.84 (0.28%)" или "-"
         div_raw = kv.get("Dividend %") or kv.get("Dividend TTM") or kv.get("Dividend Est.")
         if div_raw:
             if div_raw.strip() == "-":
@@ -676,10 +780,283 @@ def _fetch_finviz_snapshot(symbol: str) -> dict:
         if sh:
             out["share_stats"] = sh
 
+        logger.info(
+            "[finviz] %s parsed %s kv fields (tp=%s, sh=%s, emp=%s)",
+            symbol, len(kv), out.get("target_price"), len(sh), out.get("employees"),
+        )
     except Exception as e:
         logger.warning("[finviz] %s parse error: %s", symbol, e)
 
     if out:
+        _cache_set(cache_key, out)
+    return out
+
+
+def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
+    """
+    Резервный источник (кэш 12 часов) на случай HTTP 429 у Yahoo quoteSummary:
+    - /forecast/: цели аналитиков (Low / Mean / Median / High) и прогноз выручки / EPS (0y, +1y)
+    - /company/: город, страна, число сотрудников и ключевое руководство (Executives)
+    """
+    cache_key = f"sa_extra_v1:{symbol}"
+    cached = _cache_get(cache_key, ttl_sec=43200)
+    if cached is not None:
+        return cached
+
+    out: dict = {}
+    sa_sym = symbol.lower().replace(".", "-")
+    now_year = datetime.now(timezone.utc).year
+    target_y0 = (last_fy + 1) if (last_fy and 2020 <= last_fy <= now_year + 1) else now_year
+    target_y1 = target_y0 + 1
+
+    # 1. Прогнозы и целевые цены (/forecast/)
+    try:
+        resp = _http_get_chrome(f"https://stockanalysis.com/stocks/{sa_sym}/forecast/", timeout=7)
+        status_code = getattr(resp, "status_code", None)
+        body = getattr(resp, "text", "") or ""
+        if status_code == 200 and body:
+            tables = _extract_html_tables(body)
+
+            # 1a. Целевые цены аналитиков (Low / Average / Median / High)
+            pt = {}
+            for tbl in tables:
+                rows = tbl["rows"]
+                if len(rows) < 2:
+                    continue
+                hdr = [c.lower() for c in rows[0]]
+                # Формат 1: колонки Low / Average / Median / High
+                if any("low" in c for c in hdr) and any(("average" in c or "mean" in c) for c in hdr) and any("high" in c for c in hdr):
+                    idx_map = {}
+                    for idx, c in enumerate(hdr):
+                        if "low" in c and "low" not in idx_map:
+                            idx_map["low"] = idx
+                        elif ("average" in c or "mean" in c) and "mean" not in idx_map:
+                            idx_map["mean"] = idx
+                        elif "median" in c and "median" not in idx_map:
+                            idx_map["median"] = idx
+                        elif "high" in c and "high" not in idx_map:
+                            idx_map["high"] = idx
+                    for data_row in rows[1:]:
+                        cand = {}
+                        for k, idx in idx_map.items():
+                            if idx < len(data_row) and "%" not in data_row[idx]:
+                                val = _parse_float_str(data_row[idx])
+                                if val and 0.1 < val < 100000:
+                                    cand[k] = round(val, 2)
+                        if cand.get("mean"):
+                            pt = cand
+                            break
+                    if pt:
+                        break
+                # Формат 2: строки Low / Average / Median / High
+                cand_rows = {}
+                for r in rows:
+                    if len(r) < 2:
+                        continue
+                    k_lbl = r[0].lower().strip()
+                    val_str = r[1].strip()
+                    if "%" in val_str:
+                        continue
+                    val = _parse_float_str(val_str)
+                    if not (val and 0.1 < val < 100000):
+                        continue
+                    if k_lbl in ("low", "low target", "lowest"):
+                        cand_rows["low"] = round(val, 2)
+                    elif k_lbl in ("average", "mean", "average target", "price target"):
+                        cand_rows["mean"] = round(val, 2)
+                    elif k_lbl in ("median", "median target"):
+                        cand_rows["median"] = round(val, 2)
+                    elif k_lbl in ("high", "high target", "highest"):
+                        cand_rows["high"] = round(val, 2)
+                if cand_rows.get("mean") and (cand_rows.get("low") or cand_rows.get("high")):
+                    pt = cand_rows
+                    break
+
+            # Резерв: встроенный JSON-объект targets на странице StockAnalysis
+            if not pt:
+                m_pt = re.search(
+                    r"low\s*:\s*([\d.]+)\s*,\s*average\s*:\s*([\d.]+)\s*,\s*median\s*:\s*([\d.]+)\s*,\s*high\s*:\s*([\d.]+)",
+                    body,
+                    re.IGNORECASE,
+                )
+                if not m_pt:
+                    m_pt = re.search(
+                        r'"low"\s*:\s*([\d.]+)\s*,\s*"average"\s*:\s*([\d.]+)\s*,\s*"median"\s*:\s*([\d.]+)\s*,\s*"high"\s*:\s*([\d.]+)',
+                        body,
+                        re.IGNORECASE,
+                    )
+                if m_pt:
+                    lo, av, md, hi = [round(float(x), 2) for x in m_pt.groups()]
+                    if 0.1 < lo <= av <= hi < 100000:
+                        pt = {"low": lo, "mean": av, "median": md, "high": hi}
+
+            if pt.get("mean"):
+                out["price_targets"] = {
+                    "low": pt.get("low"),
+                    "mean": pt.get("mean"),
+                    "median": pt.get("median") or pt.get("mean"),
+                    "high": pt.get("high"),
+                }
+
+            # 1b. Таблица финансового прогноза (Выручка и EPS на 0y и +1y)
+            fc: dict = {}
+            for tbl in tables:
+                rows = tbl["rows"]
+                if len(rows) < 3:
+                    continue
+                hdr = rows[0]
+
+                # Ориентация 1: годы в заголовке (колонки), показатели в строках
+                year_cols: dict[int, int] = {}
+                for idx, cell in enumerate(hdr):
+                    m_y = re.search(r"\b(20\d{2})\b", cell)
+                    if m_y:
+                        year_cols[int(m_y.group(1))] = idx
+
+                if len(year_cols) >= 2:
+                    row_map = {r[0].lower().strip(): r for r in rows[1:] if r}
+                    rev_row = next((r for k, r in row_map.items() if k in ("revenue", "revenue (est)", "sales")), None)
+                    rev_g_row = next((r for k, r in row_map.items() if "revenue growth" in k), None)
+                    eps_row = next((r for k, r in row_map.items() if k in ("eps", "eps (est)")), None)
+                    eps_g_row = next((r for k, r in row_map.items() if "eps growth" in k), None)
+
+                    if rev_row or eps_row:
+                        sorted_years = sorted(year_cols.keys())
+                        y0 = target_y0 if target_y0 in year_cols else sorted_years[-2]
+                        y1 = target_y1 if target_y1 in year_cols else sorted_years[-1]
+                        for y_num, r_key, e_key in ((y0, "rev_curr_y", "eps_curr_y"), (y1, "rev_next_y", "eps_next_y")):
+                            c_idx = year_cols.get(y_num)
+                            if c_idx is None:
+                                continue
+                            if rev_row and c_idx < len(rev_row):
+                                rv = _parse_abbrev_billions(rev_row[c_idx])
+                                rg = _parse_float_str(rev_g_row[c_idx]) if (rev_g_row and c_idx < len(rev_g_row)) else None
+                                if rv and rv > 0:
+                                    fc[r_key] = {"avg_b": rv, "growth_pct": round(rg, 1) if rg is not None else None}
+                            if eps_row and c_idx < len(eps_row):
+                                ev = _parse_float_str(eps_row[c_idx])
+                                eg = _parse_float_str(eps_g_row[c_idx]) if (eps_g_row and c_idx < len(eps_g_row)) else None
+                                if ev is not None:
+                                    fc[e_key] = {"avg": round(ev, 2), "growth_pct": round(eg, 1) if eg is not None else None}
+                        if fc:
+                            break
+
+                # Ориентация 2: годы в строках, показатели (Revenue, EPS) в колонках
+                hdr_l = [c.lower() for c in hdr]
+                if any("revenue" in c for c in hdr_l) and any("eps" in c for c in hdr_l):
+                    c_rev = next((i for i, c in enumerate(hdr_l) if "revenue" in c and "growth" not in c), None)
+                    c_rev_g = next((i for i, c in enumerate(hdr_l) if "revenue" in c and "growth" in c), None)
+                    c_eps = next((i for i, c in enumerate(hdr_l) if "eps" in c and "growth" not in c), None)
+                    c_eps_g = next((i for i, c in enumerate(hdr_l) if "eps" in c and "growth" in c), None)
+                    year_rows = {}
+                    for r in rows[1:]:
+                        if not r:
+                            continue
+                        m_y = re.search(r"\b(20\d{2})\b", r[0])
+                        if m_y:
+                            year_rows[int(m_y.group(1))] = r
+                    if len(year_rows) >= 2:
+                        sorted_years = sorted(year_rows.keys())
+                        y0 = target_y0 if target_y0 in year_rows else sorted_years[-2]
+                        y1 = target_y1 if target_y1 in year_rows else sorted_years[-1]
+                        for y_num, r_key, e_key in ((y0, "rev_curr_y", "eps_curr_y"), (y1, "rev_next_y", "eps_next_y")):
+                            r = year_rows.get(y_num)
+                            if not r:
+                                continue
+                            if c_rev is not None and c_rev < len(r):
+                                rv = _parse_abbrev_billions(r[c_rev])
+                                rg = _parse_float_str(r[c_rev_g]) if (c_rev_g is not None and c_rev_g < len(r)) else None
+                                if rv and rv > 0:
+                                    fc[r_key] = {"avg_b": rv, "growth_pct": round(rg, 1) if rg is not None else None}
+                            if c_eps is not None and c_eps < len(r):
+                                ev = _parse_float_str(r[c_eps])
+                                eg = _parse_float_str(r[c_eps_g]) if (c_eps_g is not None and c_eps_g < len(r)) else None
+                                if ev is not None:
+                                    fc[e_key] = {"avg": round(ev, 2), "growth_pct": round(eg, 1) if eg is not None else None}
+                        if fc:
+                            break
+
+            if "rev_curr_y" in fc and "rev_next_y" in fc:
+                if fc["rev_next_y"]["growth_pct"] is None and fc["rev_curr_y"]["avg_b"] > 0:
+                    fc["rev_next_y"]["growth_pct"] = round(
+                        ((fc["rev_next_y"]["avg_b"] / fc["rev_curr_y"]["avg_b"]) - 1) * 100, 1
+                    )
+            if "eps_curr_y" in fc and "eps_next_y" in fc:
+                if fc["eps_next_y"]["growth_pct"] is None and fc["eps_curr_y"]["avg"] > 0:
+                    fc["eps_next_y"]["growth_pct"] = round(
+                        ((fc["eps_next_y"]["avg"] / fc["eps_curr_y"]["avg"]) - 1) * 100, 1
+                    )
+            if fc:
+                out["financial_forecast"] = fc
+        else:
+            logger.warning("[stockanalysis] %s /forecast/ HTTP %s", symbol, status_code)
+    except Exception as e:
+        logger.warning("[stockanalysis] %s /forecast/ error: %s", symbol, e)
+
+    # 2. Профиль и руководство (/company/)
+    try:
+        resp_c = _http_get_chrome(f"https://stockanalysis.com/stocks/{sa_sym}/company/", timeout=7)
+        status_c = getattr(resp_c, "status_code", None)
+        body_c = getattr(resp_c, "text", "") or ""
+        if status_c == 200 and body_c:
+            tables_c = _extract_html_tables(body_c)
+            c_info: dict = {}
+            execs: list[dict] = []
+
+            for tbl in tables_c:
+                rows = tbl["rows"]
+                if not rows:
+                    continue
+                hdr_l = [c.lower() for c in rows[0]]
+                if (
+                    len(hdr_l) >= 2
+                    and "name" in hdr_l[0]
+                    and ("position" in hdr_l[1] or "title" in hdr_l[1])
+                ):
+                    for r in rows[1:6]:
+                        if len(r) >= 2 and r[0].strip():
+                            execs.append({
+                                "name": r[0].strip(),
+                                "title": r[1].strip() or "Executive",
+                            })
+                    continue
+
+                for r in rows:
+                    if len(r) < 2:
+                        continue
+                    k = r[0].lower().strip().rstrip(":")
+                    v = r[1].strip()
+                    if not v or v in ("-", "n/a", "N/A"):
+                        continue
+                    if k == "country" and "country" not in c_info:
+                        c_info["country"] = v
+                    elif k in ("headquarters", "location") and "city" not in c_info:
+                        c_info["city"] = v.split(",")[0].strip()
+                    elif k == "employees" and "employees" not in c_info:
+                        ev = _parse_float_str(v)
+                        if ev and ev > 0:
+                            c_info["employees"] = int(ev)
+                    elif k == "website" and "website" not in c_info:
+                        c_info["website"] = v
+
+            if execs:
+                c_info["executives"] = execs
+            if c_info:
+                out["company_info"] = c_info
+        else:
+            logger.warning("[stockanalysis] %s /company/ HTTP %s", symbol, status_c)
+    except Exception as e:
+        logger.warning("[stockanalysis] %s /company/ error: %s", symbol, e)
+
+    if out:
+        logger.info(
+            "[stockanalysis] %s loaded: targets=%s forecast=%s execs=%s city=%s",
+            symbol,
+            bool(out.get("price_targets")),
+            bool(out.get("financial_forecast")),
+            len((out.get("company_info") or {}).get("executives") or []),
+            (out.get("company_info") or {}).get("city"),
+        )
         _cache_set(cache_key, out)
     return out
 
@@ -719,7 +1096,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
     выручка, прибыль, Cash Flow & CapEx, баланс, ROIC/ROA/ROCE, операционная EBITDA, R&D%,
     Piotroski, Altman Z, прогнозы аналитиков, сплиты, шорты и профиль.
     """
-    cache_key = f"yf_deep_v10:{symbol}"
+    cache_key = f"yf_deep_v11:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200, partial_ttl_sec=PARTIAL_DEEP_TTL_SEC)
     if cached is not None:
         return cached
@@ -805,11 +1182,14 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
 
         # 1. История выручки, операционной и чистой прибыли (4 года + TTM)
         annual_history = []
+        last_fy_num = None
         if inc is not None and not inc.empty:
             cols_count = min(4, inc.shape[1])
             for c_idx in range(cols_count - 1, -1, -1):
                 col_dt = inc.columns[c_idx]
                 year_lbl = str(col_dt.year) if hasattr(col_dt, "year") else str(col_dt)[:4]
+                if year_lbl.isdigit():
+                    last_fy_num = int(year_lbl)
                 rev = _val(inc, ["Total Revenue", "Operating Revenue"], c_idx)
                 prev_rev = _val(inc, ["Total Revenue", "Operating Revenue"], c_idx + 1)
                 op_inc = _val(inc, ["Operating Income", "EBIT"], c_idx)
@@ -825,6 +1205,8 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                         "net_income_b": round(ni / 1e9, 2) if ni is not None else None,
                         "eps": round(eps_y, 2) if eps_y is not None else None,
                     })
+        if last_fy_num:
+            out["last_fy"] = last_fy_num
 
         ttm_rev = _ttm(q_inc, ["Total Revenue", "Operating Revenue"], start_col=0)
         ttm_rev_prev = _ttm(q_inc, ["Total Revenue", "Operating Revenue"], start_col=4)
@@ -1179,7 +1561,7 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 z_tone = "good" if z_r >= 2.99 else ("mid" if z_r >= 1.81 else "bad")
                 out["altman_z"] = {"score": z_r, "zone": z_zone, "tone": z_tone}
 
-        # 5. Единый запрос Yahoo quoteSummary (цели, прогнозы 0y/+1y, шорты, профиль и руководство)
+        # 5. Единый запрос Yahoo quoteSummary (если Yahoo не в 429 cooldown)
         forecast_fin = {}
         qs = _fetch_yahoo_quote_summary(symbol)
         if qs:
@@ -1285,55 +1667,120 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
             if c_info:
                 out["company_info"] = c_info
 
-        # 6. Резерв через встроенные свойства yfinance — только для незаполненных секций
-        if "price_targets" not in out:
-            try:
-                apt = tk.analyst_price_targets
-                if isinstance(apt, dict) and apt.get("mean"):
-                    out["price_targets"] = {
-                        "low": _safe_num(apt.get("low"), 2),
-                        "mean": _safe_num(apt.get("mean"), 2),
-                        "median": _safe_num(apt.get("median"), 2),
-                        "high": _safe_num(apt.get("high"), 2),
-                    }
-            except Exception as e:
-                logger.warning("[yfinance] %s analyst_price_targets error: %s", symbol, e)
+        # 6. Резерв через встроенные свойства yfinance — только если Yahoo НЕ в 429 cooldown
+        if not _is_yahoo_rate_limited():
+            if "price_targets" not in out:
+                try:
+                    apt = tk.analyst_price_targets
+                    if isinstance(apt, dict) and apt.get("mean"):
+                        out["price_targets"] = {
+                            "low": _safe_num(apt.get("low"), 2),
+                            "mean": _safe_num(apt.get("mean"), 2),
+                            "median": _safe_num(apt.get("median"), 2),
+                            "high": _safe_num(apt.get("high"), 2),
+                        }
+                except Exception:
+                    pass
 
-        if "rev_curr_y" not in forecast_fin and "rev_next_y" not in forecast_fin:
-            try:
-                rev_est = tk.revenue_estimate
-                if rev_est is not None and not rev_est.empty:
-                    idx_map = {str(k).strip().lower(): k for k in rev_est.index}
-                    for key_row, out_key in [("0y", "rev_curr_y"), ("+1y", "rev_next_y")]:
-                        if key_row in idx_map:
-                            row = rev_est.loc[idx_map[key_row]]
-                            avg_v = _safe_num(row.get("avg"), 0)
-                            gr_v = _safe_num(row.get("growth"), 4)
-                            if avg_v and avg_v > 0:
-                                forecast_fin[out_key] = {
-                                    "avg_b": round(avg_v / 1e9, 2),
-                                    "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
-                                }
-            except Exception as e:
-                logger.warning("[yfinance] %s revenue_estimate error: %s", symbol, e)
+            if "rev_curr_y" not in forecast_fin and "rev_next_y" not in forecast_fin:
+                try:
+                    rev_est = tk.revenue_estimate
+                    if rev_est is not None and not rev_est.empty:
+                        idx_map = {str(k).strip().lower(): k for k in rev_est.index}
+                        for key_row, out_key in [("0y", "rev_curr_y"), ("+1y", "rev_next_y")]:
+                            if key_row in idx_map:
+                                row = rev_est.loc[idx_map[key_row]]
+                                avg_v = _safe_num(row.get("avg"), 0)
+                                gr_v = _safe_num(row.get("growth"), 4)
+                                if avg_v and avg_v > 0:
+                                    forecast_fin[out_key] = {
+                                        "avg_b": round(avg_v / 1e9, 2),
+                                        "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
+                                    }
+                except Exception:
+                    pass
 
-        if "eps_curr_y" not in forecast_fin and "eps_next_y" not in forecast_fin:
-            try:
-                eps_est = tk.earnings_estimate
-                if eps_est is not None and not eps_est.empty:
-                    idx_map = {str(k).strip().lower(): k for k in eps_est.index}
-                    for key_row, out_key in [("0y", "eps_curr_y"), ("+1y", "eps_next_y")]:
-                        if key_row in idx_map:
-                            row = eps_est.loc[idx_map[key_row]]
-                            avg_v = _safe_num(row.get("avg"), 2)
-                            gr_v = _safe_num(row.get("growth"), 4)
-                            if avg_v is not None:
-                                forecast_fin[out_key] = {
-                                    "avg": avg_v,
-                                    "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
-                                }
-            except Exception as e:
-                logger.warning("[yfinance] %s earnings_estimate error: %s", symbol, e)
+            if "eps_curr_y" not in forecast_fin and "eps_next_y" not in forecast_fin:
+                try:
+                    eps_est = tk.earnings_estimate
+                    if eps_est is not None and not eps_est.empty:
+                        idx_map = {str(k).strip().lower(): k for k in eps_est.index}
+                        for key_row, out_key in [("0y", "eps_curr_y"), ("+1y", "eps_next_y")]:
+                            if key_row in idx_map:
+                                row = eps_est.loc[idx_map[key_row]]
+                                avg_v = _safe_num(row.get("avg"), 2)
+                                gr_v = _safe_num(row.get("growth"), 4)
+                                if avg_v is not None:
+                                    forecast_fin[out_key] = {
+                                        "avg": avg_v,
+                                        "growth_pct": round(gr_v * 100, 1) if gr_v is not None else None,
+                                    }
+                except Exception:
+                    pass
+
+            if "company_info" not in out or "share_stats" not in out or "price_targets" not in out:
+                try:
+                    info = tk.info or {}
+                    if isinstance(info, dict) and info:
+                        if "info_forward_pe" not in out and info.get("forwardPE") is not None:
+                            out["info_forward_pe"] = _safe_num(info.get("forwardPE"), 1)
+                        if "info_peg" not in out and info.get("pegRatio") is not None:
+                            out["info_peg"] = _safe_num(info.get("pegRatio"), 2)
+                        if "info_div_yield" not in out and info.get("dividendYield") is not None:
+                            dy = float(info["dividendYield"])
+                            out["info_div_yield"] = round(dy * 100, 2) if dy < 0.5 else round(dy, 2)
+                        if "price_targets" not in out and info.get("targetMeanPrice"):
+                            out["price_targets"] = {
+                                "low": _safe_num(info.get("targetLowPrice"), 2),
+                                "mean": _safe_num(info.get("targetMeanPrice"), 2),
+                                "median": _safe_num(info.get("targetMedianPrice"), 2),
+                                "high": _safe_num(info.get("targetHighPrice"), 2),
+                            }
+
+                        if "share_stats" not in out:
+                            sh_stats = {}
+                            if info.get("sharesShort"):
+                                sh_stats["short_shares_m"] = round(float(info["sharesShort"]) / 1e6, 2)
+                            if info.get("shortPercentOfFloat") is not None:
+                                sh_stats["short_pct_float"] = round(float(info["shortPercentOfFloat"]) * 100, 2)
+                            if info.get("shortRatio") is not None:
+                                sh_stats["days_to_cover"] = _safe_num(info.get("shortRatio"), 2)
+                            if info.get("heldPercentInstitutions") is not None:
+                                sh_stats["inst_pct"] = round(float(info["heldPercentInstitutions"]) * 100, 1)
+                            if info.get("heldPercentInsiders") is not None:
+                                sh_stats["insider_pct"] = round(float(info["heldPercentInsiders"]) * 100, 2)
+                            if info.get("floatShares"):
+                                sh_stats["float_m"] = round(float(info["floatShares"]) / 1e6, 2)
+                            if sh_stats:
+                                out["share_stats"] = sh_stats
+
+                        if "company_info" not in out:
+                            c_info = {}
+                            if info.get("longBusinessSummary"):
+                                c_info["summary_en"] = str(info["longBusinessSummary"])[:1800]
+                            if info.get("country"):
+                                c_info["country"] = str(info["country"])
+                            if info.get("city"):
+                                c_info["city"] = str(info["city"])
+                            if info.get("website"):
+                                c_info["website"] = str(info["website"])
+                            if info.get("fullTimeEmployees"):
+                                c_info["employees"] = int(info["fullTimeEmployees"])
+                            officers = info.get("companyOfficers")
+                            if isinstance(officers, list) and officers:
+                                execs = []
+                                for o in officers[:5]:
+                                    if isinstance(o, dict) and o.get("name"):
+                                        execs.append({
+                                            "name": str(o["name"]),
+                                            "title": str(o.get("title") or "Executive"),
+                                        })
+                                if execs:
+                                    c_info["executives"] = execs
+                            if c_info:
+                                out["company_info"] = c_info
+                except Exception:
+                    pass
 
         if "rev_curr_y" in forecast_fin and "rev_next_y" in forecast_fin:
             if forecast_fin["rev_next_y"]["growth_pct"] is None and forecast_fin["rev_curr_y"]["avg_b"] > 0:
@@ -1363,86 +1810,16 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         except Exception as e:
             logger.warning("[yfinance] %s splits error: %s", symbol, e)
 
-        # 8. Резерв из .info — только если quoteSummary не отдал профиль, шорты или цели
-        if "company_info" not in out or "share_stats" not in out or "price_targets" not in out:
-            try:
-                info = tk.info or {}
-                if isinstance(info, dict) and info:
-                    if "info_forward_pe" not in out and info.get("forwardPE") is not None:
-                        out["info_forward_pe"] = _safe_num(info.get("forwardPE"), 1)
-                    if "info_peg" not in out and info.get("pegRatio") is not None:
-                        out["info_peg"] = _safe_num(info.get("pegRatio"), 2)
-                    if "info_div_yield" not in out and info.get("dividendYield") is not None:
-                        dy = float(info["dividendYield"])
-                        out["info_div_yield"] = round(dy * 100, 2) if dy < 0.5 else round(dy, 2)
-                    if "price_targets" not in out and info.get("targetMeanPrice"):
-                        out["price_targets"] = {
-                            "low": _safe_num(info.get("targetLowPrice"), 2),
-                            "mean": _safe_num(info.get("targetMeanPrice"), 2),
-                            "median": _safe_num(info.get("targetMedianPrice"), 2),
-                            "high": _safe_num(info.get("targetHighPrice"), 2),
-                        }
-
-                    if "share_stats" not in out:
-                        sh_stats = {}
-                        if info.get("sharesShort"):
-                            sh_stats["short_shares_m"] = round(float(info["sharesShort"]) / 1e6, 2)
-                        if info.get("shortPercentOfFloat") is not None:
-                            sh_stats["short_pct_float"] = round(float(info["shortPercentOfFloat"]) * 100, 2)
-                        if info.get("shortRatio") is not None:
-                            sh_stats["days_to_cover"] = _safe_num(info.get("shortRatio"), 2)
-                        if info.get("heldPercentInstitutions") is not None:
-                            sh_stats["inst_pct"] = round(float(info["heldPercentInstitutions"]) * 100, 1)
-                        if info.get("heldPercentInsiders") is not None:
-                            sh_stats["insider_pct"] = round(float(info["heldPercentInsiders"]) * 100, 2)
-                        if info.get("floatShares"):
-                            sh_stats["float_m"] = round(float(info["floatShares"]) / 1e6, 2)
-                        if sh_stats:
-                            out["share_stats"] = sh_stats
-
-                    if "company_info" not in out:
-                        c_info = {}
-                        if info.get("longBusinessSummary"):
-                            c_info["summary_en"] = str(info["longBusinessSummary"])[:1800]
-                        if info.get("country"):
-                            c_info["country"] = str(info["country"])
-                        if info.get("city"):
-                            c_info["city"] = str(info["city"])
-                        if info.get("website"):
-                            c_info["website"] = str(info["website"])
-                        if info.get("fullTimeEmployees"):
-                            c_info["employees"] = int(info["fullTimeEmployees"])
-                        officers = info.get("companyOfficers")
-                        if isinstance(officers, list) and officers:
-                            execs = []
-                            for o in officers[:5]:
-                                if isinstance(o, dict) and o.get("name"):
-                                    execs.append({
-                                        "name": str(o["name"]),
-                                        "title": str(o.get("title") or "Executive"),
-                                    })
-                            if execs:
-                                c_info["executives"] = execs
-                        if c_info:
-                            out["company_info"] = c_info
-            except Exception as e:
-                logger.warning("[yfinance] %s .info fallback error: %s", symbol, e)
-
     except Exception as e:
         logger.warning("[yfinance] %s deep financials error: %s", symbol, e)
 
     if out:
-        # Если для акции США отсутствуют ключевые секции quoteSummary, не кэшируем на 12 часов
         if is_us:
             present_blocks = sum(
                 1 for k in ("price_targets", "financial_forecast", "share_stats", "company_info") if out.get(k)
             )
             if present_blocks < 3:
                 out["_partial"] = True
-                logger.warning(
-                    "[yfinance] %s partial deep payload (%s/4 blocks): short TTL=%ss",
-                    symbol, present_blocks, PARTIAL_DEEP_TTL_SEC,
-                )
         _cache_set(cache_key, out)
     return out
 
@@ -2206,6 +2583,7 @@ def _compute_company(display_ticker: str) -> dict:
     quote = {}
     fh_metrics = {}
     fv = {}
+    sa = {}
     earnings = []
     analyst = None
     insiders = None
@@ -2215,6 +2593,16 @@ def _compute_company(display_ticker: str) -> dict:
 
     if not is_foreign:
         fv = _fetch_finviz_snapshot(t)
+
+        # Если Yahoo quoteSummary не отдал цели, прогнозы или руководство — подтягиваем со StockAnalysis
+        need_sa = (
+            not deep.get("price_targets")
+            or not deep.get("financial_forecast")
+            or not (deep.get("company_info") or {}).get("executives")
+        )
+        if need_sa:
+            sa = _fetch_stockanalysis_extra(t, last_fy=deep.get("last_fy"))
+
         quote = _finnhub_get("/quote", {"symbol": t}, ttl_sec=300) or {}
         profile_fh = _finnhub_get("/stock/profile2", {"symbol": t}, ttl_sec=86400) or {}
         m_resp = _finnhub_get("/stock/metric", {"symbol": t, "metric": "all"}, ttl_sec=43200) or {}
@@ -2278,13 +2666,16 @@ def _compute_company(display_ticker: str) -> dict:
         else deep.get("market_cap_b")
     )
 
-    # Финансовый прогноз + резерв EPS next Y из Finviz
+    # Финансовый прогноз: Yahoo -> StockAnalysis -> Finviz (EPS next Y)
     fin_fc = dict(deep.get("financial_forecast") or {})
+    for k, v in (sa.get("financial_forecast") or {}).items():
+        if k not in fin_fc and v:
+            fin_fc[k] = v
     if "eps_next_y" not in fin_fc and fv.get("eps_next_y"):
         fin_fc["eps_next_y"] = fv["eps_next_y"]
 
-    # Целевые цены: Yahoo quoteSummary / yfinance (Min/Mean/Med/Max) -> резерв Finviz (Target Price)
-    pt_raw = deep.get("price_targets")
+    # Целевые цены: Yahoo -> StockAnalysis (Low/Mean/Median/High) -> Finviz (Target Price)
+    pt_raw = deep.get("price_targets") or sa.get("price_targets")
     if not pt_raw and fv.get("target_price"):
         pt_raw = {
             "low": None,
@@ -2295,7 +2686,7 @@ def _compute_company(display_ticker: str) -> dict:
 
     # Чёткое разделение зон:
     # P/E TTM -> yfinance (резерв Finviz / Finnhub)
-    # Forward P/E и PEG -> Finviz (резерв расчёт от yfinance EPS / info / Finnhub)
+    # Forward P/E и PEG -> Finviz (резерв расчёт от EPS / Yahoo / Finnhub)
     pe_val = _safe_num(deep.get("pe") or fv.get("pe") or fh_metrics.get("peBasicExclExtraTTM") or fh_metrics.get("peTTM"), 1)
 
     eps_next = (fin_fc.get("eps_next_y") or {}).get("avg")
@@ -2345,11 +2736,15 @@ def _compute_company(display_ticker: str) -> dict:
         else div_yield
     )
 
-    # Структура акций и шорты: Yahoo + дополнение из Finviz
+    # Структура акций и шорты: Yahoo -> Finviz -> Finnhub (floatingShare)
     share_stats = dict(deep.get("share_stats") or {})
     for k, v in (fv.get("share_stats") or {}).items():
         if k not in share_stats or share_stats[k] is None:
             share_stats[k] = v
+    if not share_stats.get("float_m") and profile_fh.get("floatingShare"):
+        fl_fh = _safe_num(profile_fh.get("floatingShare"), 2)
+        if fl_fh and fl_fh > 0:
+            share_stats["float_m"] = fl_fh
 
     # Единый YoY рост выручки для метрик, флагов и строки TTM в таблице
     ttm_rev_yoy = _safe_num(
@@ -2423,7 +2818,11 @@ def _compute_company(display_ticker: str) -> dict:
     else:
         pt = None
 
+    # Паспорт компании: Yahoo -> StockAnalysis -> Finviz -> Finnhub
     yf_info = dict(deep.get("company_info") or {})
+    for k, v in (sa.get("company_info") or {}).items():
+        if not yf_info.get(k) and v:
+            yf_info[k] = v
     if not yf_info.get("employees") and fv.get("employees"):
         yf_info["employees"] = fv["employees"]
 
@@ -2509,7 +2908,7 @@ def _is_partial_result(res: dict) -> bool:
         return False
     if res.get("market") != "США (NYSE / NASDAQ)":
         return False
-    return not (res.get("price_targets") or res.get("share_stats"))
+    return not (res.get("price_targets") and res.get("share_stats"))
 
 
 def analyze_company(raw_ticker: str) -> dict:
@@ -2517,7 +2916,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v8:{display_ticker}"
+    full_key = f"full_res_v9:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None and not (_is_partial_result(cached) and _cache_age(full_key) > PARTIAL_FULL_TTL_SEC):
         return cached
@@ -2538,8 +2937,10 @@ if __name__ == "__main__":
     res = analyze_company("GOOGL")
     print(
         "OK:", res["name"],
-        "| Targets:", bool(res["price_targets"]),
-        "| Forecast:", bool(res["financial_forecast"]),
-        "| Shorts:", bool(res["share_stats"]),
+        "| Targets:", res["price_targets"],
+        "| Forecast:", res["financial_forecast"],
+        "| Shorts:", res["share_stats"],
+        "| City:", (res["company_profile"] or {}).get("city"),
+        "| Emp:", (res["company_profile"] or {}).get("employees"),
         "| Execs:", len((res["company_profile"] or {}).get("executives") or []),
     )
