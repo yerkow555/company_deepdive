@@ -32,11 +32,15 @@ if not logger.handlers:
     logger.setLevel(logging.INFO)
 
 DB_PATH = Path(__file__).resolve().parent / "cache.db"
+TICKER_RE = re.compile(r"^[A-Z0-9._-]{1,15}$")
 
 _HEAVY_SEM = threading.Semaphore(2)
 FULL_RESULT_TTL_SEC = 300
 PARTIAL_DEEP_TTL_SEC = 900
 PARTIAL_FULL_TTL_SEC = 60
+
+_CACHE_PRUNE_LOCK = threading.Lock()
+_LAST_PRUNE_TS = 0.0
 
 _YF_LOCK = threading.Lock()
 _YF_SESS = None
@@ -103,6 +107,22 @@ KASE_DUAL_MAP = {
     "KAP": ("KAP.IL", "Казатомпром (GDR / KASE)", "Energy"),
     "AIRA": ("AIRA.IL", "Air Astana (GDR / AIX)", "Industrials"),
     "KSPI": ("KSPI", "Kaspi.kz (NASDAQ / KASE)", "Financial Services"),
+}
+
+FOREIGN_META = {
+    "ASML.AS": ("ASML Holding N.V.", "Semiconductors"),
+    "SAP.DE": ("SAP SE", "Software"),
+    "MC.PA": ("LVMH Moët Hennessy", "Consumer Cyclical"),
+    "SIE.DE": ("Siemens AG", "Industrials"),
+    "NESN.SW": ("Nestlé S.A.", "Consumer Defensive"),
+    "NOVN.SW": ("Novartis AG", "Healthcare"),
+    "ROG.SW": ("Roche Holding AG", "Healthcare"),
+    "SHEL.L": ("Shell plc", "Energy"),
+    "AZN.L": ("AstraZeneca PLC", "Healthcare"),
+    "HSBA.L": ("HSBC Holdings plc", "Banking"),
+    "9988.HK": ("Alibaba Group", "Retail"),
+    "0700.HK": ("Tencent Holdings", "Communication Services"),
+    "7203.T": ("Toyota Motor Corp.", "Automobiles"),
 }
 
 COMPANY_PROFILES = {}
@@ -173,6 +193,24 @@ def _get_conn() -> sqlite3.Connection:
     return conn
 
 
+def _cache_prune(force: bool = False) -> None:
+    global _LAST_PRUNE_TS
+    now = time.time()
+    with _CACHE_PRUNE_LOCK:
+        if not force and (now - _LAST_PRUNE_TS) < 3600:
+            return
+        _LAST_PRUNE_TS = now
+    try:
+        with _get_conn() as conn:
+            conn.execute("DELETE FROM kv_cache WHERE updated_ts < ?", (now - 31 * 86400,))
+            conn.execute(
+                "DELETE FROM kv_cache WHERE cache_key LIKE 'full_res_%' AND updated_ts < ?",
+                (now - 86400,),
+            )
+    except Exception:
+        pass
+
+
 def init_db() -> None:
     with _get_conn() as conn:
         conn.execute(
@@ -184,6 +222,7 @@ def init_db() -> None:
             )
             """
         )
+    _cache_prune(force=True)
 
 
 init_db()
@@ -229,6 +268,7 @@ def _cache_set(key: str, data) -> None:
             """,
             (key, time.time(), json.dumps(data, ensure_ascii=False)),
         )
+    _cache_prune(force=False)
 
 
 # ---------------- HTML-парсер таблиц ----------------
@@ -433,7 +473,7 @@ def _fetch_yahoo_quote_summary(symbol: str) -> dict:
     global _YF_RATE_LIMIT_UNTIL
     if _is_yahoo_rate_limited():
         return {}
-    modules = "financialData,defaultKeyStatistics,earningsTrend,assetProfile,summaryDetail"
+    modules = "financialData,defaultKeyStatistics,earningsTrend,assetProfile,summaryDetail,price"
     for attempt in range(2):
         sess, crumb = _get_yf_session_and_crumb(force_refresh=(attempt == 1))
         if not sess or not crumb:
@@ -908,7 +948,7 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
     """Фундаментальная база из yfinance + quoteSummary (4 года + TTM)."""
-    cache_key = f"yf_deep_v12:{symbol}"
+    cache_key = f"yf_deep_v13:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200, partial_ttl_sec=PARTIAL_DEEP_TTL_SEC)
     if cached is not None:
         return cached
@@ -1136,7 +1176,6 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         out["fcf_positive"] = bool(fcf_0 is not None and fcf_0 > 0)
         out["div_paid"] = bool(div_paid_0 and abs(div_paid_0) > 0)
 
-        # Новые поля для чек-листов супер-инвесторов: FCF / Net Income и Debt / EBITDA
         if fcf_0 is not None and ni_0 and ni_0 > 0:
             out["fcf_to_ni"] = round(fcf_0 / ni_0, 2)
         if debt_0 is not None and ebitda_0 and ebitda_0 > 0:
@@ -1309,9 +1348,10 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         forecast_fin = {}
         qs = _fetch_yahoo_quote_summary(symbol)
         if qs:
-            fd, ks, sd, ap, et = (
+            fd, ks, sd, ap, et, pr = (
                 qs.get("financialData") or {}, qs.get("defaultKeyStatistics") or {},
-                qs.get("summaryDetail") or {}, qs.get("assetProfile") or {}, qs.get("earningsTrend") or {},
+                qs.get("summaryDetail") or {}, qs.get("assetProfile") or {},
+                qs.get("earningsTrend") or {}, qs.get("price") or {},
             )
             t_mean = _safe_num(_raw_yf(fd, "targetMeanPrice"), 2)
             if t_mean and t_mean > 0:
@@ -1373,9 +1413,14 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
                 out["share_stats"] = sh_stats
 
             c_info = {}
-            for src_k, dst_k in (("longBusinessSummary", "summary_en"), ("country", "country"), ("city", "city"), ("website", "website")):
+            for src_k, dst_k in (
+                ("longBusinessSummary", "summary_en"), ("country", "country"),
+                ("city", "city"), ("website", "website"), ("sector", "sector"),
+            ):
                 if ap.get(src_k):
                     c_info[dst_k] = str(ap[src_k])[:1800] if dst_k == "summary_en" else str(ap[src_k])
+            if pr.get("longName") or pr.get("shortName"):
+                c_info["name"] = str(pr.get("longName") or pr.get("shortName"))
             emp_raw = _raw_yf(ap, "fullTimeEmployees")
             if emp_raw:
                 c_info["employees"] = int(emp_raw)
@@ -1562,10 +1607,15 @@ def _fetch_company_news(symbol: str) -> list[dict]:
         return []
 
     out = []
+    seen_hl = set()
     for item in resp:
         headline, url = (item.get("headline") or "").strip(), (item.get("url") or "").strip()
-        if not headline or not url:
+        if not headline or not url or not url.startswith(("http://", "https://")):
             continue
+        hl_key = headline.lower()
+        if hl_key in seen_hl:
+            continue
+        seen_hl.add(hl_key)
         d_str = ""
         if item.get("datetime"):
             try:
@@ -1573,7 +1623,7 @@ def _fetch_company_news(symbol: str) -> list[dict]:
             except Exception:
                 pass
         out.append({"headline": headline, "source": item.get("source") or "News", "url": url, "date": d_str})
-        if len(out) >= 6:
+        if len(out) >= 24:
             break
     return out
 
@@ -1804,10 +1854,7 @@ def _calc_superinvestor_screens(
     is_financial: bool,
     sign: str = "$",
 ) -> dict:
-    """
-    Чек-листы 4 супер-инвесторов: Билл Акман, Уоррен Баффетт, Питер Линч, Бенджамин Грэм.
-    Неприменимо к банкам/страховщикам из-за специфики баланса и FCF.
-    """
+    """Чек-листы 4 супер-инвесторов: Билл Акман, Уоррен Баффетт, Питер Линч, Бенджамин Грэм."""
     if is_financial:
         return {
             "applicable": False,
@@ -1836,16 +1883,13 @@ def _calc_superinvestor_screens(
             "score": score, "max": mx, "tone": tone, "verdict": verdict, "checks": checks,
         }
 
-    # Исторические проверки (только полные финансовые годы, без TTM)
     fy_rows = [r for r in (annual_history or []) if r.get("year") != "TTM"]
     cf_fy_rows = [r for r in (cashflow_history or []) if r.get("year") != "TTM"]
 
-    # Прибыльность за все годы
     ni_vals = [r["net_income_b"] for r in fy_rows if r.get("net_income_b") is not None]
     all_profitable = (len(ni_vals) >= 3 and all(v > 0 for v in ni_vals)) if len(ni_vals) >= 3 else None
     prof_actual = f"{sum(1 for v in ni_vals if v > 0)} из {len(ni_vals)} лет" if len(ni_vals) >= 3 else None
 
-    # Предсказуемость (Билл Акман): прибыль > 0, FCF > 0 все годы и нет обвала выручки > 5%
     fcf_vals = [r["fcf_b"] for r in cf_fy_rows if r.get("fcf_b") is not None]
     rev_g_vals = [r["rev_growth_pct"] for r in fy_rows if r.get("rev_growth_pct") is not None]
     if len(ni_vals) >= 3 and len(fcf_vals) >= 3:
@@ -1873,7 +1917,6 @@ def _calc_superinvestor_screens(
     div_y = m.get("div_yield")
     has_net_cash = bool(bal_sheet and bal_sheet.get("net_cash_b", 0) > 0)
 
-    # 1. Билл Акман (Pershing Square — Quality & FCF)
     if fcf_y is not None:
         ack_val_pass = fcf_y >= 5.0
         ack_val_act = f"{fcf_y:.2f}% (P/FCF {pfcf:.1f}x)" if pfcf else f"{fcf_y:.2f}%"
@@ -1896,7 +1939,6 @@ def _calc_superinvestor_screens(
         _chk("Предсказуемость бизнеса", "Прибыль и FCF > 0 все годы", pred_actual, predictable),
     ]
 
-    # 2. Уоррен Баффетт (Berkshire — Moat & Compounder)
     buf_debt_pass = True if has_net_cash else ((de < 0.8) if de is not None else None)
     buf_debt_act = f"Чистый кэш (D/E {de:.2f}x)" if (has_net_cash and de is not None) else ("Чистый кэш" if has_net_cash else (f"{de:.2f}x" if de is not None else None))
     buf_sh_pass = (share_chg["yoy_pct"] <= 1.0) if (share_chg and share_chg.get("yoy_pct") is not None) else None
@@ -1912,7 +1954,6 @@ def _calc_superinvestor_screens(
         _chk("Нет размытия акций", "≤ +1% в год", buf_sh_act, buf_sh_pass),
     ]
 
-    # 3. Питер Линч (Fidelity — GARP: рост по разумной цене)
     lynch_pe = fpe if (fpe and fpe > 0) else pe
     lynch_pe_lbl = f"F.P/E {fpe:.1f}x" if (fpe and fpe > 0) else (f"P/E {pe:.1f}x" if pe else None)
     fcf_pos_pass = (fm > 0) if fm is not None else ((fcf_y > 0) if fcf_y is not None else None)
@@ -1927,7 +1968,6 @@ def _calc_superinvestor_screens(
         _chk("Положительный FCF", "> 0%", fcf_pos_act, fcf_pos_pass),
     ]
 
-    # 4. Бенджамин Грэм (Defensive Value — классическая стоимость)
     if pe and pe > 0 and pb and pb > 0:
         graham_num = round(pe * pb, 1)
         graham_pb_pass = (pb <= 1.5) or (graham_num <= 22.5)
@@ -2237,10 +2277,18 @@ def _compute_company(display_ticker: str) -> dict:
     if price is None:
         raise ValueError(f"Не удалось найти котировки для тикера «{display_ticker}». Проверьте написание (для Европы нужен суффикс, например ASML.AS или SAP.DE).")
 
+    yf_info = dict(deep.get("company_info") or {})
+    for k, v in (sa.get("company_info") or {}).items():
+        if not yf_info.get(k) and v:
+            yf_info[k] = v
+    if not yf_info.get("employees") and fv.get("employees"):
+        yf_info["employees"] = fv["employees"]
+
+    f_name, f_sector = FOREIGN_META.get(t, (None, None))
     currency = str(profile_fh.get("currency") or deep.get("currency") or currency).upper()
     sign = CURRENCY_SIGN.get(currency, currency + " ")
-    sector = override_sector or profile_fh.get("finnhubIndustry") or "Technology"
-    name = override_name or profile_fh.get("name") or t
+    sector = override_sector or profile_fh.get("finnhubIndustry") or yf_info.get("sector") or f_sector or ("Глобальный рынок" if is_foreign else "Technology")
+    name = override_name or profile_fh.get("name") or yf_info.get("name") or f_name or t
     mcap_b = round(float(profile_fh["marketCapitalization"]) / 1000, 2) if profile_fh.get("marketCapitalization") else deep.get("market_cap_b")
 
     fin_fc = dict(deep.get("financial_forecast") or {})
@@ -2358,13 +2406,6 @@ def _compute_company(display_ticker: str) -> dict:
             "upside_high_pct": round(((pt_raw["high"] / price) - 1) * 100, 1) if pt_raw.get("high") else None,
         }
 
-    yf_info = dict(deep.get("company_info") or {})
-    for k, v in (sa.get("company_info") or {}).items():
-        if not yf_info.get(k) and v:
-            yf_info[k] = v
-    if not yf_info.get("employees") and fv.get("employees"):
-        yf_info["employees"] = fv["employees"]
-
     bal_sheet, share_chg = deep.get("balance_sheet"), deep.get("share_change")
     cf_hist = deep.get("cashflow_history", [])
     scores = _score_company(metrics, sector, fin_fc if fin_fc else None, health_scores, bal_sheet)
@@ -2422,8 +2463,10 @@ def analyze_company(raw_ticker: str) -> dict:
     display_ticker = raw_ticker.strip().upper()
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
+    if not TICKER_RE.fullmatch(display_ticker):
+        raise ValueError("Некорректный формат тикера.")
 
-    full_key = f"full_res_v11:{display_ticker}"
+    full_key = f"full_res_v12:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None and not (_is_partial_result(cached) and _cache_age(full_key) > PARTIAL_FULL_TTL_SEC):
         return cached
@@ -2442,4 +2485,4 @@ def analyze_company(raw_ticker: str) -> dict:
 
 if __name__ == "__main__":
     res = analyze_company("AAPL")
-    print("OK:", res["name"], "| SuperInvestors:", [(s["name"], f'{s["score"]}/{s["max"]}') for s in (res["super_investors"] or {}).get("screens", [])])
+    print("OK:", res["name"], "| News:", len(res["news"]), "| SuperInvestors:", [(s["name"], f'{s["score"]}/{s["max"]}') for s in (res["super_investors"] or {}).get("screens", [])])

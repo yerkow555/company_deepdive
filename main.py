@@ -2,8 +2,10 @@ from collections import defaultdict
 import hashlib
 import hmac
 import json
+import logging
 import os
 from pathlib import Path
+import re
 import threading
 import time
 from urllib.parse import parse_qsl
@@ -14,8 +16,17 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from company_engine import analyze_company
 
+logger = logging.getLogger("main")
+if not logger.handlers:
+    _log_handler = logging.StreamHandler()
+    _log_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    logger.addHandler(_log_handler)
+    logger.setLevel(logging.INFO)
+
 app = FastAPI(title="Company X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
+
+TICKER_RE = re.compile(r"^[A-Z0-9._-]{1,15}$")
 
 
 @app.middleware("http")
@@ -235,7 +246,11 @@ def search_companies(
     x_telegram_init_data: str = Header(default=""),
 ):
     verify_telegram_access(x_telegram_init_data)
-    query = q.strip().upper()
+    clean_q = q.strip()
+    if not clean_q:
+        return {"results": []}
+
+    query = clean_q.upper()
     now = time.time()
 
     with _state_lock:
@@ -254,7 +269,7 @@ def search_companies(
     try:
         resp = requests.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
-            params={"q": q.strip(), "quotesCount": 8, "newsCount": 0},
+            params={"q": clean_q, "quotesCount": 8, "newsCount": 0},
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=3,
         )
@@ -294,9 +309,20 @@ def get_company_xray(
     rate_key = auth.get("user_id") or _client_ip(request)
     check_rate_limit(rate_key)
 
+    clean_ticker = ticker.strip().upper()
+    if not TICKER_RE.fullmatch(clean_ticker):
+        raise HTTPException(
+            status_code=400,
+            detail="Некорректный формат тикера. Используйте латинские буквы, цифры, точку, дефис или подчёркивание.",
+        )
+
     try:
-        return analyze_company(ticker)
+        return analyze_company(clean_ticker)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ошибка при анализе компании: {e}")
+    except Exception:
+        logger.exception("Unhandled error while analyzing ticker=%s", clean_ticker)
+        raise HTTPException(
+            status_code=500,
+            detail="Внутренняя ошибка при анализе компании. Попробуйте повторить запрос чуть позже.",
+        )
