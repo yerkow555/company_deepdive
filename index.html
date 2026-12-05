@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -37,7 +38,12 @@
       --teal: #0d9488;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
@@ -46,7 +52,11 @@
       padding: 14px 12px 44px;
       transition: background 0.2s, color 0.2s;
     }
-    .container { max-width: 460px; margin: 0 auto; }
+
+    .container {
+      max-width: 460px;
+      margin: 0 auto;
+    }
 
     .hero-banner {
       background: linear-gradient(105deg, #092c36 0%, #0d505e 58%, #127c8d 100%);
@@ -61,491 +71,1434 @@
       color: #fff;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
     }
-    .hero-left { display: flex; align-items: center; gap: 13px; }
+
+    .hero-left {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
     .hero-logo-wrap {
-      width: 54px; height: 54px; border-radius: 50%;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
       border: 2.5px solid #e7bc55;
-      overflow: hidden; flex-shrink: 0;
+      overflow: hidden;
+      flex-shrink: 0;
       background: #0a2e38;
     }
-    .hero-logo-wrap img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.07); display: block; }
-    .hero-title { font-size: 19px; font-weight: 800; line-height: 1.15; letter-spacing: -0.2px; }
-    .hero-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.88); margin-top: 4px; font-weight: 500; }
-    .hero-sub span { color: var(--gold); font-weight: 700; }
+
+    .hero-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.07);
+      display: block;
+    }
+
+    .hero-title {
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.2px;
+    }
+
+    .hero-sub {
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.88);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .hero-sub span {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
     .theme-btn {
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #fff; border-radius: 99px;
-      padding: 6px 10px; font-size: 13px; cursor: pointer; flex-shrink: 0;
+      color: #fff;
+      border-radius: 99px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
-    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 8px; gap: 8px; }
-    .section-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 14px 2px 8px;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+    }
+
     .guide-pill {
       background: rgba(56, 189, 248, 0.13);
       border: 1px solid rgba(56, 189, 248, 0.3);
-      color: var(--cyan); font-size: 11.5px; font-weight: 700;
-      padding: 4px 10px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+      color: var(--cyan);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+      white-space: nowrap;
     }
+
     .help-dot {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 17px; height: 17px; border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
       background: rgba(148, 163, 184, 0.18);
       border: 1px solid rgba(148, 163, 184, 0.35);
-      color: var(--muted); font-size: 11px; font-weight: 800;
-      cursor: pointer; margin-left: 5px; vertical-align: middle;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-left: 5px;
+      vertical-align: middle;
     }
 
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
 
-    .search-wrap { position: relative; margin-bottom: 10px; }
-    .search-row { display: flex; gap: 8px; }
+    .search-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
     .input {
-      width: 100%; background: var(--input); border: 1px solid var(--border);
-      border-radius: 12px; padding: 11px 13px; color: var(--text); font-size: 15px; outline: none;
+      width: 100%;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
     }
-    .input:focus { border-color: var(--cyan); }
+
+    .input:focus {
+      border-color: var(--cyan);
+    }
+
     .btn-go {
       background: linear-gradient(120deg, #0ea5e9, #14b8a6);
-      border: none; border-radius: 12px; padding: 0 16px;
-      color: #03151a; font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap;
+      border: none;
+      border-radius: 12px;
+      padding: 0 16px;
+      color: #03151a;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
     }
-    .btn-go:disabled { opacity: 0.55; cursor: wait; }
+
+    .btn-go:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
 
     .dropdown {
-      position: absolute; left: 0; right: 0; top: calc(100% + 6px);
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 13px; max-height: 240px; overflow-y: auto;
-      z-index: 40; display: none; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 40;
+      display: none;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
     }
-    .dropdown.open { display: block; }
-    .drop-item {
-      padding: 10px 13px; display: flex; justify-content: space-between;
-      align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid var(--border);
-    }
-    .drop-item:last-child { border-bottom: none; }
-    .drop-item:hover { background: var(--surface-2); }
-    .drop-sym { font-weight: 700; font-size: 14px; }
-    .drop-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-    .drop-exch { font-size: 11px; color: var(--cyan); background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 6px; }
 
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      background: var(--surface-2); border: 1px solid var(--border);
-      color: var(--text); font-size: 12px; font-weight: 600;
-      padding: 5px 10px; border-radius: 99px; cursor: pointer;
+    .dropdown.open {
+      display: block;
     }
-    .chip:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .drop-item {
+      padding: 10px 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drop-item:last-child {
+      border-bottom: none;
+    }
+
+    .drop-item:hover {
+      background: var(--surface-2);
+    }
+
+    .drop-sym {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .drop-name {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    .drop-exch {
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
 
     .error-box {
-      display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.35); color: var(--red);
-      border-radius: 11px; padding: 10px 12px; font-size: 13px;
+      display: none;
+      margin-top: 10px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--red);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
     }
 
-    #results { display: none; }
+    #results {
+      display: none;
+    }
 
     .company-hero {
       background: linear-gradient(145deg, #102432 0%, #0d3a49 100%);
-      color: #f8fafc; border-radius: 18px; padding: 16px; margin-bottom: 12px;
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
       border: 1px solid rgba(56, 189, 248, 0.25);
     }
-    .ch-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .ch-name { font-size: 18px; font-weight: 800; line-height: 1.2; }
-    .ch-meta { font-size: 12px; color: #94a3b8; margin-top: 4px; }
-    .ch-badge {
-      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
-      background: rgba(56, 189, 248, 0.2); color: #7dd3fc; white-space: nowrap;
-    }
-    .ch-price-row { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
-    .ch-price { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
-    .ch-chg { font-size: 13.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; }
-    .ch-chg.up { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    .ch-chg.dn { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 
-    .range-wrap { margin-top: 13px; padding-top: 11px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
-    .range-labels { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; margin-bottom: 6px; }
-    .range-track { position: relative; height: 7px; background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+    .ch-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .ch-name {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .ch-meta {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .ch-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+
+    .ch-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .ch-price {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .ch-chg {
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 8px;
+    }
+
+    .ch-chg.up {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+    }
+
+    .ch-chg.dn {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    .range-wrap {
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .range-track {
+      position: relative;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+    }
+
     .range-dot {
-      position: absolute; top: 50%; transform: translate(-50%, -50%);
-      width: 13px; height: 13px; border-radius: 50%; background: var(--gold); border: 2px solid #092c36;
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid #092c36;
     }
 
     .next-earn-pill {
-      margin-top: 11px; display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(245, 192, 74, 0.16); border: 1px solid rgba(245, 192, 74, 0.35);
-      color: #fde68a; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
+      margin-top: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 192, 74, 0.16);
+      border: 1px solid rgba(245, 192, 74, 0.35);
+      color: #fde68a;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
     }
 
     .tabs-bar {
-      display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none;
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 4px; margin-bottom: 12px; position: sticky; top: 6px; z-index: 25;
+      display: flex;
+      gap: 3px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 12px;
+      position: sticky;
+      top: 6px;
+      z-index: 25;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
     }
-    .tabs-bar::-webkit-scrollbar { display: none; }
-    .tab-btn {
-      flex: 1 0 auto; background: transparent; border: none; color: var(--muted);
-      font-size: 11.3px; font-weight: 700; padding: 7.5px 6.5px; border-radius: 10px;
-      cursor: pointer; transition: all 0.18s; white-space: nowrap; text-align: center;
-    }
-    .tab-btn.active { background: linear-gradient(120deg, #0ea5e9, #14b8a6); color: #03151a; }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
 
-    .tf-bar { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tf-btn {
-      flex: 1; background: var(--input); border: 1px solid var(--border);
-      color: var(--muted); font-size: 11.5px; font-weight: 700; padding: 6px 4px; border-radius: 9px; cursor: pointer;
+    .tabs-bar::-webkit-scrollbar {
+      display: none;
     }
-    .tf-btn.active { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: var(--cyan); }
+
+    .tab-btn {
+      flex: 1 0 auto;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11.3px;
+      font-weight: 700;
+      padding: 7.5px 6.5px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.18s;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(120deg, #0ea5e9, #14b8a6);
+      color: #03151a;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .tf-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tf-btn {
+      flex: 1;
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .tf-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
 
     .note-box {
-      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.28);
-      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--text); margin-bottom: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      margin-bottom: 12px;
     }
 
     .moat-item {
-      padding: 10px 12px; background: var(--input); border-radius: 12px;
-      border-left: 3px solid var(--cyan); margin-bottom: 8px; font-size: 13px;
+      padding: 10px 12px;
+      background: var(--input);
+      border-radius: 12px;
+      border-left: 3px solid var(--cyan);
+      margin-bottom: 8px;
+      font-size: 13px;
     }
-    .moat-item:last-child { margin-bottom: 0; }
-    .moat-item.m-moat { border-left-color: var(--green); }
-    .moat-item.m-risk { border-left-color: var(--amber); }
-    .moat-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
 
-    .flag-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-    .flag-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .flag-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
-    .flag-dot.green { background: var(--green); }
-    .flag-dot.yellow { background: var(--amber); }
-    .flag-dot.red { background: var(--red); }
+    .moat-item:last-child {
+      margin-bottom: 0;
+    }
 
-    .score-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .score-total { font-size: 26px; font-weight: 800; color: var(--cyan); }
-    .score-row { margin-bottom: 10px; }
-    .score-row:last-child { margin-bottom: 0; }
-    .score-lbl { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
-    .score-track { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
-    .score-fill { height: 100%; border-radius: 99px; }
+    .moat-item.m-moat {
+      border-left-color: var(--green);
+    }
 
-    .health-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .health-box { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 11px 12px; }
-    .hb-k { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-    .hb-v { font-size: 20px; font-weight: 800; margin-top: 5px; }
-    .hb-s { font-size: 11px; font-weight: 700; margin-top: 3px; }
+    .moat-item.m-risk {
+      border-left-color: var(--amber);
+    }
 
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
-    .kpi-mini { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 11px 12px; }
-    .km-title { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
-    .km-val { font-size: 20px; font-weight: 800; margin-top: 5px; }
-    .km-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .moat-lbl {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+    }
 
-    .dcf-box { background: var(--input); border-left: 3px solid var(--cyan); border-radius: 12px; padding: 11px 13px; font-size: 13px; }
-    .dcf-val { font-size: 16.5px; font-weight: 800; color: var(--cyan); margin: 3px 0 5px; }
+    .flag-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
 
-    .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8.5px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px; }
-    .stat-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .stat-k { color: var(--muted); }
-    .stat-v { font-weight: 700; text-align: right; white-space: nowrap; }
+    .flag-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
 
-    .chart-box { position: relative; height: 205px; width: 100%; }
-    .chart-box-tall { position: relative; height: 215px; width: 100%; margin-bottom: 12px; }
+    .flag-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
 
-    .target-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-    .target-cell { background: var(--input); border: 1px solid var(--border); border-radius: 11px; padding: 9px 8px; text-align: center; }
-    .target-cell.mid { border-color: var(--border-strong); }
-    .tg-k { font-size: 11px; color: var(--muted); }
-    .tg-v { font-size: 16px; font-weight: 800; margin-top: 3px; }
-    .tg-s { font-size: 11px; font-weight: 700; margin-top: 2px; }
+    .flag-dot.green {
+      background: var(--green);
+    }
 
-    .cd-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    .flag-dot.yellow {
+      background: var(--amber);
+    }
 
-    .analyst-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: 8px 0 10px; background: var(--surface-2); }
-    .ab-buy { background: var(--green); }
-    .ab-hold { background: var(--amber); }
-    .ab-sell { background: var(--red); }
-    .analyst-legend { display: flex; justify-content: space-between; font-size: 12px; }
+    .flag-dot.red {
+      background: var(--red);
+    }
 
-    .earn-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-    .earn-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
-    .pill.good { background: rgba(34, 197, 94, 0.16); color: var(--green); }
-    .pill.bad { background: rgba(239, 68, 68, 0.16); color: var(--red); }
-    .pill.mid { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .score-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
 
-    .table-scroll { overflow-x: auto; }
-    .peer-table { width: 100%; border-collapse: collapse; font-size: 11.2px; }
-    .peer-table th { text-align: right; color: var(--muted); font-weight: 600; font-size: 10.5px; padding: 0 3px 7px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    .peer-table th:first-child { text-align: left; padding-left: 0; }
-    .peer-table th:last-child { padding-right: 0; }
-    .peer-table td { text-align: right; padding: 7.5px 3px; border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
-    .peer-table td:first-child { text-align: left; font-weight: 800; padding-left: 0; }
-    .peer-table td:last-child { padding-right: 0; }
-    .peer-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
-    .peer-row-cur { background: rgba(56, 189, 248, 0.08); }
-    .peer-link { color: var(--cyan); cursor: pointer; text-decoration: underline; }
+    .score-total {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
 
-    .news-item { display: block; text-decoration: none; color: inherit; padding: 9px 0; border-bottom: 1px solid var(--border); }
-    .news-item:last-child { border-bottom: none; padding-bottom: 0; }
-    .news-title { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text); }
-    .news-item:hover .news-title { color: var(--cyan); }
-    .news-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .score-row {
+      margin-bottom: 10px;
+    }
 
-    .exec-row { padding: 8px 0; border-bottom: 1px solid var(--border); }
-    .exec-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .exec-name { font-size: 13px; font-weight: 700; }
-    .exec-title { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .score-row:last-child {
+      margin-bottom: 0;
+    }
 
-    .tech-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .tech-cell { background: var(--input); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
-    .tc-k { font-size: 11px; color: var(--muted); }
-    .tc-v { font-size: 13.5px; font-weight: 700; margin-top: 3px; }
-    .tc-s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .score-lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 4px;
+    }
 
-    .c-green { color: var(--green); }
-    .c-cyan { color: var(--cyan); }
-    .c-amber { color: var(--amber); }
-    .c-red { color: var(--red); }
+    .score-track {
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 99px;
+    }
+
+    .health-grid,
+    .super-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .health-box {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+    }
+
+    .hb-k {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hb-v {
+      font-size: 20px;
+      font-weight: 800;
+      margin-top: 5px;
+    }
+
+    .hb-s {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .super-card {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+      transition: border-color 0.16s, transform 0.12s;
+    }
+
+    .super-card:hover,
+    .super-card:active {
+      border-color: var(--cyan);
+    }
+
+    .si-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .si-name {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .si-arrow {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .si-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .si-score {
+      font-size: 20px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+
+    .si-verdict {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .si-desc-box {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .si-chk-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .si-chk-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .si-chk-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .si-chk-ico {
+      font-size: 13px;
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    .si-chk-lbl {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .si-chk-tgt {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .si-chk-act {
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-mini {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+    }
+
+    .km-title {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .km-val {
+      font-size: 20px;
+      font-weight: 800;
+      margin-top: 5px;
+    }
+
+    .km-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .dcf-box {
+      background: var(--input);
+      border-left: 3px solid var(--cyan);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 13px;
+    }
+
+    .dcf-val {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin: 3px 0 5px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8.5px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      gap: 8px;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .stat-k {
+      color: var(--muted);
+    }
+
+    .stat-v {
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 205px;
+      width: 100%;
+    }
+
+    .chart-box-tall {
+      position: relative;
+      height: 215px;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+
+    .target-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .target-cell {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+
+    .target-cell.mid {
+      border-color: var(--border-strong);
+    }
+
+    .tg-k {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tg-v {
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+
+    .tg-s {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .cd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .analyst-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+      background: var(--surface-2);
+    }
+
+    .ab-buy {
+      background: var(--green);
+    }
+
+    .ab-hold {
+      background: var(--amber);
+    }
+
+    .ab-sell {
+      background: var(--red);
+    }
+
+    .analyst-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .earn-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .earn-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .pill.good {
+      background: rgba(34, 197, 94, 0.16);
+      color: var(--green);
+    }
+
+    .pill.bad {
+      background: rgba(239, 68, 68, 0.16);
+      color: var(--red);
+    }
+
+    .pill.mid {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber);
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    .peer-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.2px;
+    }
+
+    .peer-table th {
+      text-align: right;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 10.5px;
+      padding: 0 3px 7px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .peer-table th:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+
+    .peer-table th:last-child {
+      padding-right: 0;
+    }
+
+    .peer-table td {
+      text-align: right;
+      padding: 7.5px 3px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .peer-table td:first-child {
+      text-align: left;
+      font-weight: 800;
+      padding-left: 0;
+    }
+
+    .peer-table td:last-child {
+      padding-right: 0;
+    }
+
+    .peer-table tr:last-child td {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .peer-row-cur {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .peer-link {
+      color: var(--cyan);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .news-item {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .news-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .news-title {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .news-item:hover .news-title {
+      color: var(--cyan);
+    }
+
+    .news-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .exec-row {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .exec-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .exec-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .exec-title {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .tech-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .tech-cell {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+    }
+
+    .tc-k {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tc-v {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .tc-s {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .c-green {
+      color: var(--green);
+    }
+
+    .c-cyan {
+      color: var(--cyan);
+    }
+
+    .c-amber {
+      color: var(--amber);
+    }
+
+    .c-red {
+      color: var(--red);
+    }
 
     .disclaimer-box {
-      margin-top: 18px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 12px 13px; font-size: 11.5px; color: var(--muted); line-height: 1.5;
+      margin-top: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 13px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.5;
     }
-    .disclaimer-box strong { color: var(--text); }
+
+    .disclaimer-box strong {
+      color: var(--text);
+    }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
-      display: none; align-items: flex-end; justify-content: center; z-index: 100; padding: 12px;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
     }
-    .modal-backdrop.open { display: flex; }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
     .modal-sheet {
-      width: 100%; max-width: 460px; max-height: 84vh; background: var(--card);
-      border: 1px solid var(--border-strong); border-radius: 20px; display: flex;
-      flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      width: 100%;
+      max-width: 460px;
+      max-height: 84vh;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
-    .modal-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .modal-title { font-size: 15.5px; font-weight: 800; }
-    .modal-close { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
-    .modal-body { padding: 14px 16px 20px; overflow-y: auto; }
-    .guide-card { background: var(--input); border: 1px solid var(--border); border-radius: 13px; padding: 12px 13px; margin-bottom: 10px; }
-    .guide-card:last-child { margin-bottom: 0; }
-    .guide-card.focused { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
-    .g-title { font-size: 14px; font-weight: 800; color: var(--cyan); margin-bottom: 5px; }
-    .g-text { font-size: 13px; color: var(--text); margin-bottom: 7px; }
-    .g-ex { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--border); }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-size: 15.5px;
+      font-weight: 800;
+    }
+
+    .modal-close {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+    }
+
+    .guide-card {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+    }
+
+    .guide-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .guide-card.focused {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .g-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 5px;
+    }
+
+    .g-text {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 7px;
+    }
+
+    .g-ex {
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
   </style>
 </head>
+
 <body>
-<!-- === ЭКРАН ПРОВЕРКИ ПОДПИСКИ «ОТ ТЕНГЕ К МИЛЛИОНАМ» === -->
-<style>
-  #tgAuthGate, #tgAuthGate * { box-sizing: border-box; }
-  #tgAuthGate {
-    position: fixed; inset: 0; z-index: 999999; display: flex;
-    align-items: center; justify-content: center; padding: 20px;
-    background: var(--tg-theme-secondary-bg-color, #f1f5f7);
-    color: var(--tg-theme-text-color, #12232b);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  }
-  .tg-gate-card {
-    width: 100%; max-width: 390px; background: var(--tg-theme-bg-color, #ffffff);
-    border: 1px solid rgba(12, 138, 158, 0.18); border-radius: 20px; padding: 24px 20px;
-    text-align: center; box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
-  }
-  .tg-gate-logo {
-    width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; overflow: hidden;
-    background: #0a3647; border: 2px solid #f4be37; color: #f4be37; font-size: 28px;
-    font-weight: 800; display: flex; align-items: center; justify-content: center;
-  }
-  .tg-gate-logo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); display: block; }
-  .tg-gate-brand { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #0c8a9e; margin-bottom: 6px; }
-  .tg-gate-title { font-size: 18px; font-weight: 800; margin: 0 0 8px; line-height: 1.25; }
-  .tg-gate-desc { font-size: 13px; color: var(--tg-theme-hint-color, #64748b); margin: 0 0 18px; line-height: 1.45; }
-  .tg-gate-spinner {
-    width: 32px; height: 32px; margin: 6px auto 14px;
-    border: 3px solid rgba(12, 138, 158, 0.2); border-top-color: #0c8a9e;
-    border-radius: 50%; animation: tgGateSpin 0.8s linear infinite;
-  }
-  @keyframes tgGateSpin { to { transform: rotate(360deg); } }
-  .tg-gate-btn {
-    width: 100%; border: none; border-radius: 12px; padding: 13px 16px;
-    font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
-    display: block; text-decoration: none;
-  }
-  .tg-gate-btn-primary { background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%); color: #ffffff; margin-bottom: 9px; }
-  .tg-gate-btn-secondary { background: rgba(12, 138, 158, 0.1); border: 1px solid rgba(12, 138, 158, 0.35); color: #0c8a9e; }
-  .tg-gate-hidden { display: none !important; }
-  @media (prefers-color-scheme: dark) {
-    #tgAuthGate { background: var(--tg-theme-secondary-bg-color, #0f171c); color: var(--tg-theme-text-color, #f1f5f9); }
-    .tg-gate-card { background: var(--tg-theme-bg-color, #162229); border-color: rgba(255, 255, 255, 0.12); }
-    .tg-gate-brand, .tg-gate-btn-secondary { color: #22b8cf; }
-    .tg-gate-btn-secondary { background: rgba(34, 184, 207, 0.14); border-color: rgba(34, 184, 207, 0.4); }
-  }
-</style>
+  <!-- === ЭКРАН ПРОВЕРКИ ПОДПИСКИ «ОТ ТЕНГЕ К МИЛЛИОНАМ» === -->
+  <style>
+    #tgAuthGate,
+    #tgAuthGate * {
+      box-sizing: border-box;
+    }
 
-<div id="tgAuthGate">
-  <div class="tg-gate-card">
-    <div class="tg-gate-logo">
-      <img src="https://bond-calc.pages.dev/logo.jpg" alt="От тенге к миллионам" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-      <span style="display:none;">₸</span>
-    </div>
-    <div class="tg-gate-brand">От тенге к миллионам</div>
+    #tgAuthGate {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--tg-theme-secondary-bg-color, #f1f5f7);
+      color: var(--tg-theme-text-color, #12232b);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
 
-    <div id="tgGateLoading">
-      <div class="tg-gate-spinner"></div>
-      <h2 class="tg-gate-title">Проверяем доступ…</h2>
-      <p class="tg-gate-desc" style="margin-bottom:0;">Сверяем подписку на закрытый канал</p>
-    </div>
+    .tg-gate-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--tg-theme-bg-color, #ffffff);
+      border: 1px solid rgba(12, 138, 158, 0.18);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
+    }
 
-    <div id="tgGateLocked" class="tg-gate-hidden">
-      <h2 class="tg-gate-title" id="tgGateTitle">Доступ по подписке</h2>
-      <p class="tg-gate-desc" id="tgGateDesc">Это приложение доступно участникам закрытого сообщества «От тенге к миллионам».</p>
-      <button type="button" class="tg-gate-btn tg-gate-btn-primary" id="tgGatePayBtn">Оформить подписку в @paytenge_bot</button>
-      <button type="button" class="tg-gate-btn tg-gate-btn-secondary" id="tgGateRetryBtn">Я уже подписан, проверить</button>
+    .tg-gate-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0a3647;
+      border: 2px solid #f4be37;
+      color: #f4be37;
+      font-size: 28px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tg-gate-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.06);
+      display: block;
+    }
+
+    .tg-gate-brand {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #0c8a9e;
+      margin-bottom: 6px;
+    }
+
+    .tg-gate-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0 0 8px;
+      line-height: 1.25;
+    }
+
+    .tg-gate-desc {
+      font-size: 13px;
+      color: var(--tg-theme-hint-color, #64748b);
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+
+    .tg-gate-spinner {
+      width: 32px;
+      height: 32px;
+      margin: 6px auto 14px;
+      border: 3px solid rgba(12, 138, 158, 0.2);
+      border-top-color: #0c8a9e;
+      border-radius: 50%;
+      animation: tgGateSpin 0.8s linear infinite;
+    }
+
+    @keyframes tgGateSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .tg-gate-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      display: block;
+      text-decoration: none;
+    }
+
+    .tg-gate-btn-primary {
+      background: linear-gradient(135deg, #0a3647 0%, #0c8a9e 100%);
+      color: #ffffff;
+      margin-bottom: 9px;
+    }
+
+    .tg-gate-btn-secondary {
+      background: rgba(12, 138, 158, 0.1);
+      border: 1px solid rgba(12, 138, 158, 0.35);
+      color: #0c8a9e;
+    }
+
+    .tg-gate-hidden {
+      display: none !important;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      #tgAuthGate {
+        background: var(--tg-theme-secondary-bg-color, #0f171c);
+        color: var(--tg-theme-text-color, #f1f5f9);
+      }
+
+      .tg-gate-card {
+        background: var(--tg-theme-bg-color, #162229);
+        border-color: rgba(255, 255, 255, 0.12);
+      }
+
+      .tg-gate-brand,
+      .tg-gate-btn-secondary {
+        color: #22b8cf;
+      }
+
+      .tg-gate-btn-secondary {
+        background: rgba(34, 184, 207, 0.14);
+        border-color: rgba(34, 184, 207, 0.4);
+      }
+    }
+  </style>
+
+  <div id="tgAuthGate">
+    <div class="tg-gate-card">
+      <div class="tg-gate-logo">
+        <img src="https://bond-calc.pages.dev/logo.jpg" alt="От тенге к миллионам"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <span style="display:none;">₸</span>
+      </div>
+      <div class="tg-gate-brand">От тенге к миллионам</div>
+
+      <div id="tgGateLoading">
+        <div class="tg-gate-spinner"></div>
+        <h2 class="tg-gate-title">Проверяем доступ…</h2>
+        <p class="tg-gate-desc" style="margin-bottom:0;">Сверяем подписку на закрытый канал</p>
+      </div>
+
+      <div id="tgGateLocked" class="tg-gate-hidden">
+        <h2 class="tg-gate-title" id="tgGateTitle">Доступ по подписке</h2>
+        <p class="tg-gate-desc" id="tgGateDesc">Это приложение доступно участникам закрытого сообщества «От тенге к
+          миллионам».</p>
+        <button type="button" class="tg-gate-btn tg-gate-btn-primary" id="tgGatePayBtn">Оформить подписку в
+          @paytenge_bot</button>
+        <button type="button" class="tg-gate-btn tg-gate-btn-secondary" id="tgGateRetryBtn">Я уже подписан,
+          проверить</button>
+      </div>
     </div>
   </div>
-</div>
 
-<script>
-(function () {
-  var PAY_BOT_URL = 'https://t.me/paytenge_bot';
-  var SESS_KEY = 'partner_sess_token';
-  var EDGE_KEY = 'partner_edge_token';
-  var tg = window.Telegram && window.Telegram.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
+  <script>
+    (function () {
+      var PAY_BOT_URL = 'https://t.me/paytenge_bot';
+      var SESS_KEY = 'partner_sess_token';
+      var EDGE_KEY = 'partner_edge_token';
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) { tg.ready(); tg.expand(); }
 
-  var gate = document.getElementById('tgAuthGate');
-  var loadingEl = document.getElementById('tgGateLoading');
-  var lockedEl = document.getElementById('tgGateLocked');
-  var titleEl = document.getElementById('tgGateTitle');
-  var descEl = document.getElementById('tgGateDesc');
-  var payBtn = document.getElementById('tgGatePayBtn');
-  var retryBtn = document.getElementById('tgGateRetryBtn');
+      var gate = document.getElementById('tgAuthGate');
+      var loadingEl = document.getElementById('tgGateLoading');
+      var lockedEl = document.getElementById('tgGateLocked');
+      var titleEl = document.getElementById('tgGateTitle');
+      var descEl = document.getElementById('tgGateDesc');
+      var payBtn = document.getElementById('tgGatePayBtn');
+      var retryBtn = document.getElementById('tgGateRetryBtn');
 
-  function showLoading() {
-    loadingEl.classList.remove('tg-gate-hidden');
-    lockedEl.classList.add('tg-gate-hidden');
-  }
-
-  function showLocked(title, desc, showPay, retryLabel, closeOnRetry) {
-    var shell = document.getElementById('appShell');
-    if (shell) shell.style.display = 'none';
-    loadingEl.classList.add('tg-gate-hidden');
-    lockedEl.classList.remove('tg-gate-hidden');
-    titleEl.textContent = title;
-    descEl.textContent = desc;
-    payBtn.classList.toggle('tg-gate-hidden', !showPay);
-    retryBtn.textContent = retryLabel || 'Проверить снова';
-    retryBtn.dataset.action = closeOnRetry ? 'close' : 'retry';
-  }
-
-  function unlock() {
-    var shell = document.getElementById('appShell');
-    if (shell) shell.style.display = 'block';
-    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
-  }
-
-  async function verifyAccess() {
-    showLoading();
-    var initData = (tg && tg.initData) ? tg.initData : '';
-    var savedToken = '';
-    try { savedToken = sessionStorage.getItem(SESS_KEY) || ''; } catch (_) {}
-
-    if (!initData && !savedToken) {
-      showLocked(
-        'Откройте в Telegram',
-        'Это приложение работает только внутри Telegram-бота канала «От тенге к миллионам».',
-        true,
-        'Обновить',
-        false
-      );
-      return;
-    }
-
-    try {
-      var resp = await fetch('/api/check-auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: initData, sessionToken: savedToken })
-      });
-      var data = await resp.json();
-
-      if (data && data.ok) {
-        if (data.sessionToken) {
-          try { sessionStorage.setItem(SESS_KEY, data.sessionToken); } catch (_) {}
-        }
-        if (data.edgeToken) {
-          try { sessionStorage.setItem(EDGE_KEY, data.edgeToken); } catch (_) {}
-        }
-        unlock();
-        return;
+      function showLoading() {
+        loadingEl.classList.remove('tg-gate-hidden');
+        lockedEl.classList.add('tg-gate-hidden');
       }
 
-      var reason = (data && data.reason) || '';
-      if (reason === 'not_member') {
-        showLocked(
-          'Доступ по подписке',
-          'Инструмент доступен подписчикам закрытого канала «От тенге к миллионам». После оплаты вернитесь сюда и нажмите проверку.',
-          true,
-          'Я уже подписан, проверить',
-          false
-        );
-      } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
+      function showLocked(title, desc, showPay, retryLabel, closeOnRetry) {
+        var shell = document.getElementById('appShell');
+        if (shell) shell.style.display = 'none';
+        loadingEl.classList.add('tg-gate-hidden');
+        lockedEl.classList.remove('tg-gate-hidden');
+        titleEl.textContent = title;
+        descEl.textContent = desc;
+        payBtn.classList.toggle('tg-gate-hidden', !showPay);
+        retryBtn.textContent = retryLabel || 'Проверить снова';
+        retryBtn.dataset.action = closeOnRetry ? 'close' : 'retry';
+      }
+
+      function unlock() {
+        var shell = document.getElementById('appShell');
+        if (shell) shell.style.display = 'block';
+        if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+      }
+
+      async function verifyAccess() {
+        showLoading();
+        var initData = (tg && tg.initData) ? tg.initData : '';
+        var savedToken = '';
+        try { savedToken = sessionStorage.getItem(SESS_KEY) || ''; } catch (_) { }
+
+        if (!initData && !savedToken) {
+          showLocked('Откройте в Telegram', 'Это приложение работает только внутри Telegram-бота канала «От тенге к миллионам».', true, 'Обновить', false);
+          return;
+        }
+
         try {
-          sessionStorage.removeItem(SESS_KEY);
-          sessionStorage.removeItem(EDGE_KEY);
-        } catch (_) {}
-        showLocked(
-          'Сессия устарела',
-          'Закройте это окно и откройте приложение заново через кнопку меню в боте.',
-          false,
-          'Закрыть окно',
-          true
-        );
-      } else {
-        showLocked(
-          'Ошибка проверки доступа',
-          'Не удалось проверить подписку. Проверьте интернет и повторите попытку.',
-          false,
-          'Повторить проверку',
-          false
-        );
+          var resp = await fetch('/api/check-auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: initData, sessionToken: savedToken })
+          });
+          var data = await resp.json();
+
+          if (data && data.ok) {
+            if (data.sessionToken) { try { sessionStorage.setItem(SESS_KEY, data.sessionToken); } catch (_) { } }
+            if (data.edgeToken) { try { sessionStorage.setItem(EDGE_KEY, data.edgeToken); } catch (_) { } }
+            unlock();
+            return;
+          }
+
+          var reason = (data && data.reason) || '';
+          if (reason === 'not_member') {
+            showLocked('Доступ по подписке', 'Инструмент доступен подписчикам закрытого канала «От тенге к миллионам». После оплаты вернитесь сюда и нажмите проверку.', true, 'Я уже подписан, проверить', false);
+          } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
+            try { sessionStorage.removeItem(SESS_KEY); sessionStorage.removeItem(EDGE_KEY); } catch (_) { }
+            showLocked('Сессия устарела', 'Закройте это окно и откройте приложение заново через кнопку меню в боте.', false, 'Закрыть окно', true);
+          } else {
+            showLocked('Ошибка проверки доступа', 'Не удалось проверить подписку. Проверьте интернет и повторите попытку.', false, 'Повторить проверку', false);
+          }
+        } catch (_) {
+          showLocked('Нет связи с сервером', 'Проверьте подключение к интернету и нажмите «Повторить проверку».', false, 'Повторить проверку', false);
+        }
       }
-    } catch (_) {
-      showLocked(
-        'Нет связи с сервером',
-        'Проверьте подключение к интернету и нажмите «Повторить проверку».',
-        false,
-        'Повторить проверку',
-        false
-      );
-    }
-  }
 
-  payBtn.addEventListener('click', function () {
-    if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(PAY_BOT_URL);
-    else window.open(PAY_BOT_URL, '_blank');
-  });
+      payBtn.addEventListener('click', function () {
+        if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(PAY_BOT_URL);
+        else window.open(PAY_BOT_URL, '_blank');
+      });
 
-  retryBtn.addEventListener('click', function () {
-    if (retryBtn.dataset.action === 'close' && tg && typeof tg.close === 'function') {
-      tg.close();
-    } else {
+      retryBtn.addEventListener('click', function () {
+        if (retryBtn.dataset.action === 'close' && tg && typeof tg.close === 'function') tg.close();
+        else verifyAccess();
+      });
+
       verifyAccess();
-    }
-  });
-
-  verifyAccess();
-})();
-</script>
-<!-- === КОНЕЦ БЛОКА ПРОВЕРКИ === -->
+    })();
+  </script>
+  <!-- === КОНЕЦ БЛОКА ПРОВЕРКИ === -->
 
   <div class="container" id="appShell" style="display:none;">
     <div class="hero-banner">
       <div class="hero-left">
-        <div class="hero-logo-wrap">
-          <img src="/logo.jpg" alt="От тенге к миллионам" />
-        </div>
+        <div class="hero-logo-wrap"><img src="/logo.jpg" alt="От тенге к миллионам" /></div>
         <div>
           <div class="hero-title">Рентген компании</div>
           <div class="hero-sub">для канала <span>«От тенге к миллионам»</span></div>
@@ -562,7 +1515,8 @@
     <div class="card">
       <div class="search-wrap">
         <div class="search-row">
-          <input id="searchInput" class="input" type="text" placeholder="Тикер: NVDA, GOOGL, AVGO, MSFT..." autocomplete="off" />
+          <input id="searchInput" class="input" type="text" placeholder="Тикер: NVDA, GOOGL, AVGO, MSFT..."
+            autocomplete="off" />
           <button id="goBtn" class="btn-go">Анализ</button>
         </div>
         <div id="dropdown" class="dropdown"></div>
@@ -624,28 +1578,42 @@
       <div id="tab-overview" class="tab-pane active">
         <div id="profileWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">О бизнесе и Moat <button class="help-dot" onclick="openGuide('moat')">?</button></div>
+            <div class="section-label">О бизнесе и Moat <button class="help-dot" onclick="openGuide('moat')">?</button>
+            </div>
           </div>
           <div class="card">
-            <div class="moat-item"><div class="moat-lbl c-cyan">Суть бизнеса</div><div id="pBusiness">-</div></div>
-            <div class="moat-item m-moat"><div class="moat-lbl c-green">Главный ров (Moat)</div><div id="pMoat">-</div></div>
-            <div class="moat-item m-risk"><div class="moat-lbl c-amber">Ключевые риски</div><div id="pRisks">-</div></div>
+            <div class="moat-item">
+              <div class="moat-lbl c-cyan">Суть бизнеса</div>
+              <div id="pBusiness">-</div>
+            </div>
+            <div class="moat-item m-moat">
+              <div class="moat-lbl c-green">Главный ров (Moat)</div>
+              <div id="pMoat">-</div>
+            </div>
+            <div class="moat-item m-risk">
+              <div class="moat-lbl c-amber">Ключевые риски</div>
+              <div id="pRisks">-</div>
+            </div>
           </div>
         </div>
 
         <div id="flagsWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Сильные стороны и Красные флаги</div></div>
+          <div class="section-head">
+            <div class="section-label">Сильные стороны и Красные флаги</div>
+          </div>
           <div id="flagsList" class="card"></div>
         </div>
 
         <div class="section-head">
-          <div class="section-label">Оценка по 4 столпам <button class="help-dot" onclick="openGuide('scores')">?</button></div>
+          <div class="section-label">Оценка по 4 столпам <button class="help-dot"
+              onclick="openGuide('scores')">?</button></div>
         </div>
         <div class="card">
           <div class="score-head">
             <div>
               <div style="font-size:13px;color:var(--muted);">Итоговый балл компании</div>
-              <div id="scoreSummary" style="font-size:12px;color:var(--muted);margin-top:2px;">Ориентир P/E сектора: -</div>
+              <div id="scoreSummary" style="font-size:12px;color:var(--muted);margin-top:2px;">Ориентир P/E сектора: -
+              </div>
             </div>
             <div id="scoreTotal" class="score-total">- / 10</div>
           </div>
@@ -653,33 +1621,56 @@
         </div>
 
         <div id="healthScoresWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Проф. скоринг надёжности</div></div>
-          <div class="card"><div id="healthGrid" class="health-grid"></div></div>
+          <div class="section-head">
+            <div class="section-label">Проф. скоринг надёжности</div>
+          </div>
+          <div class="card">
+            <div id="healthGrid" class="health-grid"></div>
+          </div>
+        </div>
+
+        <div id="superWrap" style="display:none;">
+          <div class="section-head">
+            <div class="section-label">Фильтры супер-инвесторов <button class="help-dot"
+                onclick="openGuide('superinvestors')">?</button></div>
+          </div>
+          <div class="card">
+            <div id="superNote" style="display:none;font-size:12.5px;color:var(--muted);line-height:1.45;"></div>
+            <div id="superGrid" class="super-grid"></div>
+            <div id="superHint" style="font-size:11px;color:var(--muted);margin-top:9px;text-align:center;">Нажмите на
+              карточку для разбора по каждому критерию</div>
+          </div>
         </div>
       </div>
 
       <!-- 2. ОЦЕНКА -->
       <div id="tab-valuation" class="tab-pane">
-        <div class="section-head"><div class="section-label">Ключевые мультипликаторы</div></div>
+        <div class="section-head">
+          <div class="section-label">Ключевые мультипликаторы</div>
+        </div>
         <div class="card">
           <div class="kpi-grid">
             <div class="kpi-mini">
-              <div class="km-title"><span>P/E (TTM)</span><button class="help-dot" onclick="openGuide('pe')">?</button></div>
+              <div class="km-title"><span>P/E (TTM)</span><button class="help-dot" onclick="openGuide('pe')">?</button>
+              </div>
               <div id="mPe" class="km-val">-</div>
               <div id="mPeBench" class="km-sub">Сектор: -</div>
             </div>
             <div class="kpi-mini">
-              <div class="km-title"><span>Forward P/E</span><button class="help-dot" onclick="openGuide('fpe')">?</button></div>
+              <div class="km-title"><span>Forward P/E</span><button class="help-dot"
+                  onclick="openGuide('fpe')">?</button></div>
               <div id="mFpe" class="km-val">-</div>
               <div class="km-sub">на след. год</div>
             </div>
             <div class="kpi-mini">
-              <div class="km-title"><span>P/FCF (TTM)</span><button class="help-dot" onclick="openGuide('pfcf')">?</button></div>
+              <div class="km-title"><span>P/FCF (TTM)</span><button class="help-dot"
+                  onclick="openGuide('pfcf')">?</button></div>
               <div id="mPfcf" class="km-val">-</div>
               <div class="km-sub">к своб. деньгам</div>
             </div>
             <div class="kpi-mini">
-              <div class="km-title"><span>PEG Ratio</span><button class="help-dot" onclick="openGuide('peg')">?</button></div>
+              <div class="km-title"><span>PEG Ratio</span><button class="help-dot" onclick="openGuide('peg')">?</button>
+              </div>
               <div id="mPeg" class="km-val">-</div>
               <div class="km-sub">Forward P/E к росту EPS</div>
             </div>
@@ -696,45 +1687,59 @@
         </div>
 
         <div class="section-head">
-          <div class="section-label">Enterprise Valuation и Доходность <button class="help-dot" onclick="openGuide('ev')">?</button></div>
+          <div class="section-label">Enterprise Valuation и Доходность <button class="help-dot"
+              onclick="openGuide('ev')">?</button></div>
         </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Enterprise Value (EV)</span><span id="mEv" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">EV / EBITDA</span><span id="mEvEbitda" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Enterprise Value (EV)</span><span id="mEv" class="stat-v">-</span>
+          </div>
+          <div class="stat-row"><span class="stat-k">EV / EBITDA</span><span id="mEvEbitda" class="stat-v">-</span>
+          </div>
           <div class="stat-row"><span class="stat-k">EV / Sales</span><span id="mEvSales" class="stat-v">-</span></div>
           <div class="stat-row"><span class="stat-k">EV / FCF</span><span id="mEvFcf" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">P/S (Цена / Выручка)</span><span id="mPs" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">P/B (Цена / Капитал) <button class="help-dot" onclick="openGuide('pb')">?</button></span><span id="mPb" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Earnings Yield (доходность прибыли)</span><span id="mEy" class="stat-v c-cyan">-</span></div>
-          <div class="stat-row"><span class="stat-k">FCF Yield (доходность своб. потока)</span><span id="mFcfy" class="stat-v c-green">-</span></div>
+          <div class="stat-row"><span class="stat-k">P/S (Цена / Выручка)</span><span id="mPs" class="stat-v">-</span>
+          </div>
+          <div class="stat-row"><span class="stat-k">P/B (Цена / Капитал) <button class="help-dot"
+                onclick="openGuide('pb')">?</button></span><span id="mPb" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Earnings Yield (доходность прибыли)</span><span id="mEy"
+              class="stat-v c-cyan">-</span></div>
+          <div class="stat-row"><span class="stat-k">FCF Yield (доходность своб. потока)</span><span id="mFcfy"
+              class="stat-v c-green">-</span></div>
         </div>
       </div>
 
       <!-- 3. ПРОГНОЗ -->
       <div id="tab-forecast" class="tab-pane">
         <div id="targetsWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Целевая цена аналитиков (12 мес.)</div></div>
+          <div class="section-head">
+            <div class="section-label">Целевая цена аналитиков (12 мес.)</div>
+          </div>
           <div class="card">
             <div id="targetHeadline" style="margin-bottom:10px;"></div>
-            <div id="targetChartWrap" class="chart-box" style="display:none;margin-bottom:8px;">
-              <canvas id="targetChartCanvas"></canvas>
-            </div>
+            <div id="targetChartWrap" class="chart-box" style="display:none;margin-bottom:8px;"><canvas
+                id="targetChartCanvas"></canvas></div>
             <div id="targetGrid" class="target-grid"></div>
           </div>
         </div>
 
         <div id="finForecastWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Прогноз выручки и прибыли (EPS)</div></div>
+          <div class="section-head">
+            <div class="section-label">Прогноз выручки и прибыли (EPS)</div>
+          </div>
           <div id="finForecastGrid" class="card"></div>
         </div>
 
         <div id="analystWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Консенсус Уолл-стрит</div></div>
+          <div class="section-head">
+            <div class="section-label">Консенсус Уолл-стрит</div>
+          </div>
           <div id="analystBlock" class="card"></div>
         </div>
 
         <div id="earningsWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Последние кварталы (EPS факт vs прогноз)</div></div>
+          <div class="section-head">
+            <div class="section-label">Последние кварталы (EPS факт vs прогноз)</div>
+          </div>
           <div id="earningsBlock" class="card"></div>
         </div>
 
@@ -746,7 +1751,9 @@
       <!-- 4. ФИНАНСЫ -->
       <div id="tab-finance" class="tab-pane">
         <div id="finChartWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Выручка и Чистая прибыль (4 года + TTM, млрд)</div></div>
+          <div class="section-head">
+            <div class="section-label">Выручка и Чистая прибыль (4 года + TTM, млрд)</div>
+          </div>
           <div class="card">
             <div class="chart-box"><canvas id="finChartCanvas"></canvas></div>
             <div id="finTableWrap" class="table-scroll" style="margin-top:12px;"></div>
@@ -755,7 +1762,8 @@
 
         <div id="cfChartWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Cash Flow & CapEx (4 года + TTM, млрд) <button class="help-dot" onclick="openGuide('cf_capex')">?</button></div>
+            <div class="section-label">Cash Flow & CapEx (4 года + TTM, млрд) <button class="help-dot"
+                onclick="openGuide('cf_capex')">?</button></div>
           </div>
           <div class="card">
             <div class="chart-box"><canvas id="cfChartCanvas"></canvas></div>
@@ -764,13 +1772,13 @@
 
         <div id="cashDebtWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Баланс: Кэш vs Долг (млрд) <button class="help-dot" onclick="openGuide('cash_debt')">?</button></div>
+            <div class="section-label">Баланс: Кэш vs Долг (млрд) <button class="help-dot"
+                onclick="openGuide('cash_debt')">?</button></div>
           </div>
           <div class="card">
             <div id="cashDebtHeader"></div>
-            <div id="cdChartBox" class="chart-box" style="display:none;margin-top:8px;">
-              <canvas id="cdChartCanvas"></canvas>
-            </div>
+            <div id="cdChartBox" class="chart-box" style="display:none;margin-top:8px;"><canvas
+                id="cdChartCanvas"></canvas></div>
             <div id="cashDebtExtra"></div>
           </div>
         </div>
@@ -779,32 +1787,54 @@
           <div class="section-label">Эффективность и маржинальность (<span id="finPeriodLbl">TTM</span>)</div>
         </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Отдача на капитал (ROIC) <button class="help-dot" onclick="openGuide('roic')">?</button></span><span id="mRoic" class="stat-v c-cyan">-</span></div>
-          <div class="stat-row"><span class="stat-k">Рентабельность капитала (ROE) <button class="help-dot" onclick="openGuide('roe')">?</button></span><span id="mRoe" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Рентабельность активов (ROA) <button class="help-dot" onclick="openGuide('roa_roce')">?</button></span><span id="mRoa" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Отдача на занятый капитал (ROCE)</span><span id="mRoce" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Рост выручки (YoY) <button class="help-dot" onclick="openGuide('growth')">?</button></span><span id="mRevGrowth" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Валовая маржа (Gross) <button class="help-dot" onclick="openGuide('margins')">?</button></span><span id="mGross" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Операционная маржа (EBIT)</span><span id="mOp" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot" onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot" onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot" onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Отдача на капитал (ROIC) <button class="help-dot"
+                onclick="openGuide('roic')">?</button></span><span id="mRoic" class="stat-v c-cyan">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рентабельность капитала (ROE) <button class="help-dot"
+                onclick="openGuide('roe')">?</button></span><span id="mRoe" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рентабельность активов (ROA) <button class="help-dot"
+                onclick="openGuide('roa_roce')">?</button></span><span id="mRoa" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Отдача на занятый капитал (ROCE)</span><span id="mRoce"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Рост выручки (YoY) <button class="help-dot"
+                onclick="openGuide('growth')">?</button></span><span id="mRevGrowth" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Валовая маржа (Gross) <button class="help-dot"
+                onclick="openGuide('margins')">?</button></span><span id="mGross" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Операционная маржа (EBIT)</span><span id="mOp"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Маржа EBITDA</span><span id="mEbitdaM" class="stat-v">-</span>
+          </div>
+          <div class="stat-row"><span class="stat-k">Чистая маржа (Net Margin)</span><span id="mNet"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Маржа своб. потока (FCF Margin)</span><span id="mFcfMargin"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Расходы на R&D (% от выручки) <button class="help-dot"
+                onclick="openGuide('rd')">?</button></span><span id="mRd" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Эффективная ставка налога</span><span id="mTax"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Долг / Капитал (Debt/Equity) <button class="help-dot"
+                onclick="openGuide('debt')">?</button></span><span id="mDebt" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Ликвидность (Current Ratio) <button class="help-dot"
+                onclick="openGuide('cr')">?</button></span><span id="mCr" class="stat-v">-</span></div>
         </div>
 
         <div class="section-head">
-          <div class="section-label">Дивиденды и Доходность акционера <button class="help-dot" onclick="openGuide('shareholder_yield')">?</button></div>
+          <div class="section-label">Дивиденды и Доходность акционера <button class="help-dot"
+              onclick="openGuide('shareholder_yield')">?</button></div>
         </div>
         <div class="card">
-          <div class="stat-row"><span class="stat-k">Дивидендная доходность</span><span id="mDiv" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Payout Ratio (от чистой прибыли)</span><span id="mPayout" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">FCF Payout Ratio (от своб. денег)</span><span id="mFcfPayout" class="stat-v">-</span></div>
-          <div id="shareRow" class="stat-row" style="display:none;"><span class="stat-k">Байбэки / Размытие (YoY) <button class="help-dot" onclick="openGuide('buybacks')">?</button></span><span id="mShares" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Buyback Yield</span><span id="mBuybackY" class="stat-v">-</span></div>
-          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield" class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Дивидендная доходность</span><span id="mDiv"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Payout Ratio (от чистой прибыли)</span><span id="mPayout"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">FCF Payout Ratio (от своб. денег)</span><span id="mFcfPayout"
+              class="stat-v">-</span></div>
+          <div id="shareRow" class="stat-row" style="display:none;"><span class="stat-k">Байбэки / Размытие (YoY)
+              <button class="help-dot" onclick="openGuide('buybacks')">?</button></span><span id="mShares"
+              class="stat-v">-</span></div>
+          <div class="stat-row"><span class="stat-k">Buyback Yield</span><span id="mBuybackY" class="stat-v">-</span>
+          </div>
+          <div class="stat-row"><span class="stat-k">Shareholder Yield (Див. + Байбэк)</span><span id="mShYield"
+              class="stat-v">-</span></div>
         </div>
       </div>
 
@@ -812,28 +1842,32 @@
       <div id="tab-market" class="tab-pane">
         <div id="peersWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Сравнение с конкурентами (Peers) <button class="help-dot" onclick="openGuide('peers')">?</button></div>
+            <div class="section-label">Сравнение с конкурентами (Peers) <button class="help-dot"
+                onclick="openGuide('peers')">?</button></div>
           </div>
           <div id="peersBlock" class="card"></div>
         </div>
 
         <div id="shortWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Структура акций и Шорты <button class="help-dot" onclick="openGuide('short_interest')">?</button></div>
+            <div class="section-label">Структура акций и Шорты <button class="help-dot"
+                onclick="openGuide('short_interest')">?</button></div>
           </div>
           <div id="shortBlock" class="card"></div>
         </div>
 
         <div id="insidersWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">Рыночные сделки инсайдеров (12 мес.) <button class="help-dot" onclick="openGuide('insiders')">?</button></div>
+            <div class="section-label">Рыночные сделки инсайдеров (12 мес.) <button class="help-dot"
+                onclick="openGuide('insiders')">?</button></div>
           </div>
           <div id="insidersBlock" class="card"></div>
         </div>
 
         <div id="techWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">График цены и технический срез <button class="help-dot" onclick="openGuide('tech')">?</button></div>
+            <div class="section-label">График цены и технический срез <button class="help-dot"
+                onclick="openGuide('tech')">?</button></div>
           </div>
           <div class="card">
             <div class="tf-bar">
@@ -842,9 +1876,8 @@
               <button class="tf-btn active" data-tf="1y" onclick="setPriceTf('1y')">1Г</button>
               <button class="tf-btn" data-tf="5y" onclick="setPriceTf('5y')">5Л</button>
             </div>
-            <div id="priceChartWrap" class="chart-box-tall" style="display:none;">
-              <canvas id="priceChartCanvas"></canvas>
-            </div>
+            <div id="priceChartWrap" class="chart-box-tall" style="display:none;"><canvas
+                id="priceChartCanvas"></canvas></div>
             <div class="tech-mini-grid">
               <div class="tech-cell">
                 <div class="tc-k">Тренд (SMA 50 / 200 дн.)</div>
@@ -871,37 +1904,48 @@
         </div>
 
         <div id="newsWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Свежие новости компании</div></div>
+          <div class="section-head">
+            <div class="section-label">Свежие новости компании</div>
+          </div>
           <div id="newsBlock" class="card"></div>
         </div>
       </div>
 
       <!-- 6. ПРОФИЛЬ -->
       <div id="tab-profile" class="tab-pane">
-        <div class="section-head"><div class="section-label">Паспорт компании</div></div>
+        <div class="section-head">
+          <div class="section-label">Паспорт компании</div>
+        </div>
         <div id="passportBlock" class="card"></div>
 
         <div id="execsWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Ключевое руководство (Executives)</div></div>
+          <div class="section-head">
+            <div class="section-label">Ключевое руководство (Executives)</div>
+          </div>
           <div id="execsBlock" class="card"></div>
         </div>
 
         <div id="splitsWrap" style="display:none;">
           <div class="section-head">
-            <div class="section-label">История сплитов акций <button class="help-dot" onclick="openGuide('splits')">?</button></div>
+            <div class="section-label">История сплитов акций <button class="help-dot"
+                onclick="openGuide('splits')">?</button></div>
           </div>
           <div id="splitsBlock" class="card"></div>
         </div>
 
         <div id="descWrap" style="display:none;">
-          <div class="section-head"><div class="section-label">Подробное описание бизнеса</div></div>
+          <div class="section-head">
+            <div class="section-label">Подробное описание бизнеса</div>
+          </div>
           <div id="descBlock" class="card" style="font-size:12.5px;color:var(--muted);line-height:1.55;"></div>
         </div>
       </div>
     </div>
 
     <div class="disclaimer-box">
-      <strong>Важно (Не является ИИР):</strong> вся информация, мультипликаторы, скоринг, прогнозы аналитиков и технические индикаторы носят исключительно информационно-справочный характер и <strong>не являются индивидуальной инвестиционной рекомендацией</strong>. Все решения на фондовом рынке вы принимаете самостоятельно.
+      <strong>Важно (Не является ИИР):</strong> вся информация, мультипликаторы, скоринг, прогнозы аналитиков и
+      технические индикаторы носят исключительно информационно-справочный характер и <strong>не являются индивидуальной
+        инвестиционной рекомендацией</strong>. Все решения на фондовом рынке вы принимаете самостоятельно.
       <div id="updAt" style="margin-top:6px;opacity:0.75;">Инструмент канала «От тенге к миллионам»</div>
     </div>
   </div>
@@ -917,8 +1961,23 @@
     </div>
   </div>
 
+  <!-- Шторка разбора фильтра супер-инвестора -->
+  <div id="superModal" class="modal-backdrop" onclick="if(event.target===this) closeSuperModal()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <div id="smTitle" class="modal-title">-</div>
+          <div id="smSub" style="font-size:11.5px;color:var(--muted);margin-top:2px;">-</div>
+        </div>
+        <button class="modal-close" onclick="closeSuperModal()">×</button>
+      </div>
+      <div id="smBody" class="modal-body"></div>
+    </div>
+  </div>
+
   <script>
     const GUIDE_ITEMS = [
+      { id: "superinvestors", title: "Фильтры супер-инвесторов", text: "Проверка компании по 4 известным инвестиционным подходам: Билл Акман (качество и свободный денежный поток), Уоррен Баффетт (ров Moat и высокая отдача на капитал), Питер Линч (быстрый рост по разумной цене / PEG) и Бенджамин Грэм (классическая недооценка и дивиденды).", ex: "Одна и та же акция редко проходит все 4 фильтра сразу: например, растущие IT-гиганты чаще проходят Линча и Баффетта, но не Грэма." },
       { id: "moat", title: "Экономический ров (Moat)", text: "Устойчивое конкурентное преимущество, защищающее прибыль компании от конкурентов (экосистема, бренд, монополия, высокие издержки переключения).", ex: "Пример: экосистема CUDA у NVIDIA или монополия на литографию у ASML." },
       { id: "scores", title: "Скоринг по 4 столпам (1-10)", text: "Многофакторная сводка по 4 осям: Оценка (Forward P/E, PEG, EV/EBITDA, FCF Yield), Рост (факт TTM и прогноз на след. год), Качество (ROIC, маржа, Piotroski) и Финансовое здоровье (Чистый кэш, Interest Coverage, Altman Z).", ex: "Ориентир: 7.5+ сильный профиль, 5.0-7.4 норма, ниже 5.0 есть слабые места." },
       { id: "piotroski", title: "Piotroski F-Score (0-9)", text: "9 критериев финансового здоровья: прибыльность, живой денежный поток, снижение долга, рост маржи и отсутствие размытия.", ex: "Ориентир: 7-9 крепкий бизнес, 4-6 норма, 0-3 тревожный сигнал." },
@@ -993,9 +2052,7 @@
       document.querySelectorAll(".tab-btn").forEach(b => {
         const isActive = b.dataset.tab === tabId;
         b.classList.toggle("active", isActive);
-        if (isActive) {
-          b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-        }
+        if (isActive) b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
       });
       document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabId));
       requestAnimationFrame(() => renderChartsForTab(tabId));
@@ -1029,16 +2086,50 @@
       document.getElementById("guideModal").classList.remove("open");
     }
 
+    function openSuperModal(sid) {
+      const si = lastCompanyData && lastCompanyData.super_investors;
+      if (!si || !si.screens) return;
+      const scr = si.screens.find(x => x.id === sid);
+      if (!scr) return;
+      const toneCls = scr.tone === "good" ? "c-green" : (scr.tone === "bad" ? "c-red" : "c-amber");
+      document.getElementById("smTitle").textContent = `${scr.name} (${scr.score}/${scr.max})`;
+      document.getElementById("smSub").textContent = `${scr.subtitle} · ${scr.verdict}`;
+      const rows = (scr.checks || []).map(c => {
+        const ico = c.passed === true ? "✅" : (c.passed === false ? "❌" : "⚪");
+        const actCls = c.passed === true ? "c-green" : (c.passed === false ? "c-red" : "");
+        return `
+          <div class="si-chk-row">
+            <div class="si-chk-left">
+              <span class="si-chk-ico">${ico}</span>
+              <div>
+                <div class="si-chk-lbl">${esc(c.label)}</div>
+                <div class="si-chk-tgt">Критерий: ${esc(c.target)}</div>
+              </div>
+            </div>
+            <div class="si-chk-act ${actCls}">${esc(c.actual)}</div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("smBody").innerHTML = `
+        <div class="si-desc-box">
+          <div class="${toneCls}" style="font-weight:800;margin-bottom:4px;">Итог: ${scr.score} из ${scr.max} (${esc(scr.verdict)})</div>
+          ${esc(scr.desc)}
+        </div>
+        <div>${rows}</div>
+      `;
+      document.getElementById("superModal").classList.add("open");
+    }
+
+    function closeSuperModal() {
+      document.getElementById("superModal").classList.remove("open");
+    }
+
     const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
 
     function getAuthHeaders(extra = {}) {
       let edgeTok = "";
-      try { edgeTok = sessionStorage.getItem("partner_edge_token") || ""; } catch (_) {}
-      return {
-        ...extra,
-        "X-Telegram-Init-Data": tgInitData,
-        "X-Edge-Token": edgeTok
-      };
+      try { edgeTok = sessionStorage.getItem("partner_edge_token") || ""; } catch (_) { }
+      return { ...extra, "X-Telegram-Init-Data": tgInitData, "X-Edge-Token": edgeTok };
     }
 
     let _refreshPromise = null;
@@ -1046,7 +2137,7 @@
       if (_refreshPromise) return _refreshPromise;
       _refreshPromise = (async () => {
         let savedToken = "";
-        try { savedToken = sessionStorage.getItem("partner_sess_token") || ""; } catch (_) {}
+        try { savedToken = sessionStorage.getItem("partner_sess_token") || ""; } catch (_) { }
         if (!tgInitData && !savedToken) return false;
         try {
           const r = await fetch("/api/check-auth", {
@@ -1059,7 +2150,7 @@
             try {
               if (data.sessionToken) sessionStorage.setItem("partner_sess_token", data.sessionToken);
               sessionStorage.setItem("partner_edge_token", data.edgeToken);
-            } catch (_) {}
+            } catch (_) { }
             return true;
           }
           const reason = (data && data.reason) || "";
@@ -1067,9 +2158,9 @@
             try {
               sessionStorage.removeItem("partner_edge_token");
               if (reason !== "not_member") sessionStorage.removeItem("partner_sess_token");
-            } catch (_) {}
+            } catch (_) { }
           }
-        } catch (_) {}
+        } catch (_) { }
         return false;
       })().finally(() => { _refreshPromise = null; });
       return _refreshPromise;
@@ -1080,9 +2171,7 @@
       let resp = await fetch(url, { ...options, headers: getAuthHeaders(baseHeaders) });
       if (resp.status === 401) {
         const refreshed = await refreshEdgeToken();
-        if (refreshed) {
-          resp = await fetch(url, { ...options, headers: getAuthHeaders(baseHeaders) });
-        }
+        if (refreshed) resp = await fetch(url, { ...options, headers: getAuthHeaders(baseHeaders) });
       }
       return resp;
     }
@@ -1095,8 +2184,7 @@
     }
     if (window.Telegram && window.Telegram.WebApp) {
       const tg = window.Telegram.WebApp;
-      tg.ready();
-      tg.expand();
+      tg.ready(); tg.expand();
       if (tg.colorScheme === "light") setLight(true);
     }
     themeBtn.addEventListener("click", () => setLight(!document.body.classList.contains("light")));
@@ -1106,10 +2194,7 @@
     const goBtn = document.getElementById("goBtn");
     const errorBox = document.getElementById("errorBox");
 
-    function showError(msg) {
-      errorBox.textContent = msg;
-      errorBox.style.display = "block";
-    }
+    function showError(msg) { errorBox.textContent = msg; errorBox.style.display = "block"; }
 
     function fmt(val, suffix = "", digits = 1) {
       if (val === null || val === undefined) return "-";
@@ -1121,8 +2206,7 @@
     function fmtMoney(val, sign, unit = "", digits = 2) {
       if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
       const num = Number(val);
-      const neg = num < 0 ? "-" : "";
-      return `${neg}${sign}${Math.abs(num).toFixed(digits)}${unit ? " " + unit : ""}`;
+      return `${num < 0 ? "-" : ""}${sign}${Math.abs(num).toFixed(digits)}${unit ? " " + unit : ""}`;
     }
 
     function fmtSignedMoney(val, sign, unit = "", digits = 2) {
@@ -1135,8 +2219,7 @@
     function fmtSharesM(valM) {
       if (valM === null || valM === undefined || Number.isNaN(Number(valM))) return "-";
       const num = Number(valM);
-      if (Math.abs(num) >= 1000) return `${(num / 1000).toFixed(2)} млрд`;
-      return `${num.toFixed(2)} млн`;
+      return Math.abs(num) >= 1000 ? `${(num / 1000).toFixed(2)} млрд` : `${num.toFixed(2)} млн`;
     }
 
     function filterRelevantNews(newsList, ticker, name) {
@@ -1149,24 +2232,17 @@
       String(name || "").toLowerCase().replace(/[^a-zа-я0-9\s]/gi, " ").split(/\s+/).forEach(w => {
         if (w.length >= 3 && !stop.has(w)) keywords.add(w);
       });
-
-      const relevant = [];
-      const other = [];
+      const relevant = [], other = [];
       for (const item of newsList) {
         const hl = String(item.headline || "").toLowerCase();
-        const isHit = Array.from(keywords).some(k => hl.includes(k));
-        if (isHit) relevant.push(item);
+        if (Array.from(keywords).some(k => hl.includes(k))) relevant.push(item);
         else other.push(item);
       }
-      if (relevant.length >= 2) return relevant.slice(0, 6);
-      return relevant.concat(other).slice(0, 6);
+      return (relevant.length >= 2 ? relevant : relevant.concat(other)).slice(0, 6);
     }
 
     function barColor(score) {
-      if (score >= 7.5) return "var(--green)";
-      if (score >= 5.5) return "var(--cyan)";
-      if (score >= 4.0) return "var(--amber)";
-      return "var(--red)";
+      return score >= 7.5 ? "var(--green)" : (score >= 5.5 ? "var(--cyan)" : (score >= 4.0 ? "var(--amber)" : "var(--red)"));
     }
 
     function chartThemeColors() {
@@ -1186,33 +2262,20 @@
       const pt = d.price_targets;
       const y1 = d.technicals && d.technicals.price_charts && d.technicals.price_charts["1y"];
       const src = (y1 && y1.dates && y1.dates.length) ? y1 : (d.technicals && d.technicals.short_6m);
-      if (!pt || !pt.mean || !src || !src.dates || !src.dates.length || typeof Chart === "undefined") {
-        wrap.style.display = "none";
-        return;
-      }
+      if (!pt || !pt.mean || !src || !src.dates || !src.dates.length || typeof Chart === "undefined") { wrap.style.display = "none"; return; }
       wrap.style.display = "block";
       const c = chartThemeColors();
 
-      const targetHistPts = 24;
-      const step = Math.max(1, Math.floor(src.dates.length / targetHistPts));
-      const hDates = [];
-      const hPrices = [];
-      for (let i = 0; i < src.dates.length; i += step) {
-        hDates.push(src.dates[i]);
-        hPrices.push(src.prices[i]);
-      }
+      const step = Math.max(1, Math.floor(src.dates.length / 24));
+      const hDates = [], hPrices = [];
+      for (let i = 0; i < src.dates.length; i += step) { hDates.push(src.dates[i]); hPrices.push(src.prices[i]); }
       if (hDates[hDates.length - 1] !== src.dates[src.dates.length - 1]) {
         hDates.push(src.dates[src.dates.length - 1]);
         hPrices.push(src.prices[src.prices.length - 1]);
       }
 
       const fcSteps = 12;
-      const fcLabels = Array.from({ length: fcSteps }, (_, i) => {
-        if (i === 5) return "+6 мес";
-        if (i === fcSteps - 1) return "+12 мес";
-        return "";
-      });
-
+      const fcLabels = Array.from({ length: fcSteps }, (_, i) => (i === 5 ? "+6 мес" : (i === fcSteps - 1 ? "+12 мес" : "")));
       const histLen = hDates.length;
       const labels = hDates.concat(fcLabels);
       const histData = hPrices.concat(new Array(fcSteps).fill(null));
@@ -1222,31 +2285,20 @@
       const lineTo = (target) => {
         if (!target) return null;
         const pts = [lastP];
-        for (let i = 1; i <= fcSteps; i++) {
-          pts.push(Number((lastP + (target - lastP) * (i / fcSteps)).toFixed(2)));
-        }
+        for (let i = 1; i <= fcSteps; i++) pts.push(Number((lastP + (target - lastP) * (i / fcSteps)).toFixed(2)));
         return pad.concat(pts);
       };
-
       const endRadii = (r) => [...new Array(histLen + fcSteps - 1).fill(0), r];
-      const datasets = [
-        { label: "Цена (12 мес)", data: histData, borderColor: "#38bdf8", borderWidth: 2, pointRadius: 0, tension: 0.2 }
-      ];
-      if (pt.high) {
-        datasets.push({ label: "Макс", data: lineTo(pt.high), borderColor: "#22c55e", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
-      }
+      const datasets = [{ label: "Цена (12 мес)", data: histData, borderColor: "#38bdf8", borderWidth: 2, pointRadius: 0, tension: 0.2 }];
+      if (pt.high) datasets.push({ label: "Макс", data: lineTo(pt.high), borderColor: "#22c55e", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
       datasets.push({ label: "Средняя", data: lineTo(pt.mean), borderColor: "#f5c04a", borderWidth: 2.1, borderDash: [5, 3], pointRadius: endRadii(4) });
-      if (pt.low) {
-        datasets.push({ label: "Мин", data: lineTo(pt.low), borderColor: "#ef4444", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
-      }
+      if (pt.low) datasets.push({ label: "Мин", data: lineTo(pt.low), borderColor: "#ef4444", borderWidth: 1.7, borderDash: [4, 3], pointRadius: endRadii(3.5) });
 
-      const ctx = document.getElementById("targetChartCanvas").getContext("2d");
-      charts.target = new Chart(ctx, {
+      charts.target = new Chart(document.getElementById("targetChartCanvas").getContext("2d"), {
         type: "line",
         data: { labels, datasets },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
@@ -1260,14 +2312,10 @@
     function renderFinChart(d) {
       const wrap = document.getElementById("finChartWrap");
       destroyChart("fin");
-      if (!d.annual_history || !d.annual_history.length || typeof Chart === "undefined") {
-        wrap.style.display = "none";
-        return;
-      }
+      if (!d.annual_history || !d.annual_history.length || typeof Chart === "undefined") { wrap.style.display = "none"; return; }
       wrap.style.display = "block";
       const c = chartThemeColors();
-      const ctx = document.getElementById("finChartCanvas").getContext("2d");
-      charts.fin = new Chart(ctx, {
+      charts.fin = new Chart(document.getElementById("finChartCanvas").getContext("2d"), {
         type: "bar",
         data: {
           labels: d.annual_history.map(x => x.year),
@@ -1277,8 +2325,7 @@
           ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 11, font: { size: 11 } } } },
           scales: {
@@ -1292,14 +2339,10 @@
     function renderCfChart(d) {
       const wrap = document.getElementById("cfChartWrap");
       destroyChart("cf");
-      if (!d.cashflow_history || !d.cashflow_history.length || typeof Chart === "undefined") {
-        wrap.style.display = "none";
-        return;
-      }
+      if (!d.cashflow_history || !d.cashflow_history.length || typeof Chart === "undefined") { wrap.style.display = "none"; return; }
       wrap.style.display = "block";
       const c = chartThemeColors();
-      const ctx = document.getElementById("cfChartCanvas").getContext("2d");
-      charts.cf = new Chart(ctx, {
+      charts.cf = new Chart(document.getElementById("cfChartCanvas").getContext("2d"), {
         type: "bar",
         data: {
           labels: d.cashflow_history.map(x => x.year),
@@ -1310,8 +2353,7 @@
           ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
@@ -1325,14 +2367,10 @@
     function renderCdChart(d) {
       const box = document.getElementById("cdChartBox");
       destroyChart("cd");
-      if (!d.balance_history || !d.balance_history.length || typeof Chart === "undefined") {
-        box.style.display = "none";
-        return;
-      }
+      if (!d.balance_history || !d.balance_history.length || typeof Chart === "undefined") { box.style.display = "none"; return; }
       box.style.display = "block";
       const c = chartThemeColors();
-      const ctx = document.getElementById("cdChartCanvas").getContext("2d");
-      charts.cd = new Chart(ctx, {
+      charts.cd = new Chart(document.getElementById("cdChartCanvas").getContext("2d"), {
         type: "bar",
         data: {
           labels: d.balance_history.map(x => x.year),
@@ -1343,8 +2381,7 @@
           ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 10, font: { size: 10.5 } } } },
           scales: {
@@ -1360,26 +2397,19 @@
       destroyChart("price");
       const allCharts = d.technicals && d.technicals.price_charts;
       const pc = allCharts ? (allCharts[tf] || allCharts["1y"]) : null;
-      if (!pc || !pc.dates || !pc.dates.length || typeof Chart === "undefined") {
-        wrap.style.display = "none";
-        return;
-      }
+      if (!pc || !pc.dates || !pc.dates.length || typeof Chart === "undefined") { wrap.style.display = "none"; return; }
       wrap.style.display = "block";
       const c = chartThemeColors();
-      const ctx = document.getElementById("priceChartCanvas").getContext("2d");
-      const ds = [
-        { label: "Цена", data: pc.prices, borderColor: "#38bdf8", backgroundColor: "rgba(56, 189, 248, 0.12)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.18 }
-      ];
+      const ds = [{ label: "Цена", data: pc.prices, borderColor: "#38bdf8", backgroundColor: "rgba(56, 189, 248, 0.12)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.18 }];
       if (tf !== "1m") {
         ds.push({ label: "SMA 50", data: pc.sma50, borderColor: "#f59e0b", borderWidth: 1.5, borderDash: [4, 3], pointRadius: 0, fill: false });
         ds.push({ label: "SMA 200", data: pc.sma200, borderColor: "#ef4444", borderWidth: 1.5, pointRadius: 0, fill: false });
       }
-      charts.price = new Chart(ctx, {
+      charts.price = new Chart(document.getElementById("priceChartCanvas").getContext("2d"), {
         type: "line",
         data: { labels: pc.dates, datasets: ds },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: { legend: { labels: { color: c.legend, boxWidth: 11, font: { size: 11 } } } },
           scales: {
@@ -1413,22 +2443,15 @@
           chgEl.style.display = "inline-block";
           chgEl.textContent = `${d.change_pct >= 0 ? "+" : ""}${Number(d.change_pct).toFixed(2)}%`;
           chgEl.className = "ch-chg " + (d.change_pct >= 0 ? "up" : "dn");
-        } else {
-          chgEl.style.display = "none";
-        }
-      } else {
-        priceRow.style.display = "none";
-      }
+        } else { chgEl.style.display = "none"; }
+      } else { priceRow.style.display = "none"; }
 
       const nePill = document.getElementById("nextEarnPill");
       if (d.next_earnings && d.next_earnings.date) {
         const dl = d.next_earnings.days_left;
-        const dlTxt = (dl !== null && dl >= 0) ? ` (через ${dl} дн.)` : "";
-        nePill.textContent = `📅 Приблизительная дата отчёта: ~${d.next_earnings.date}${dlTxt}`;
+        nePill.textContent = `📅 Приблизительная дата отчёта: ~${d.next_earnings.date}${(dl !== null && dl >= 0) ? ` (через ${dl} дн.)` : ""}`;
         nePill.style.display = "inline-flex";
-      } else {
-        nePill.style.display = "none";
-      }
+      } else { nePill.style.display = "none"; }
 
       const rangeWrap = document.getElementById("rangeWrap");
       if (d.technicals && d.technicals.low_52w && d.technicals.high_52w) {
@@ -1436,17 +2459,11 @@
         document.getElementById("rLow").textContent = `52W Мин: ${fmtMoney(d.technicals.low_52w, sign, "", 2)}`;
         document.getElementById("rHigh").textContent = `52W Макс: ${fmtMoney(d.technicals.high_52w, sign, "", 2)}`;
         document.getElementById("rDot").style.left = `${d.technicals.pos_52w_pct}%`;
-      } else {
-        rangeWrap.style.display = "none";
-      }
+      } else { rangeWrap.style.display = "none"; }
 
       const noteEl = document.getElementById("marketNote");
-      if (d.market_note) {
-        noteEl.textContent = d.market_note;
-        noteEl.style.display = "block";
-      } else {
-        noteEl.style.display = "none";
-      }
+      if (d.market_note) { noteEl.textContent = d.market_note; noteEl.style.display = "block"; }
+      else { noteEl.style.display = "none"; }
 
       // 1. ОБЗОР
       const profWrap = document.getElementById("profileWrap");
@@ -1455,9 +2472,7 @@
         document.getElementById("pBusiness").textContent = d.profile.business;
         document.getElementById("pMoat").textContent = d.profile.moat;
         document.getElementById("pRisks").textContent = d.profile.risks;
-      } else {
-        profWrap.style.display = "none";
-      }
+      } else { profWrap.style.display = "none"; }
 
       const flagsWrap = document.getElementById("flagsWrap");
       if (d.flags && d.flags.length) {
@@ -1465,9 +2480,7 @@
         document.getElementById("flagsList").innerHTML = d.flags.map(f => `
           <div class="flag-row"><span class="flag-dot ${esc(f.type)}"></span><span>${esc(f.text)}</span></div>
         `).join("");
-      } else {
-        flagsWrap.style.display = "none";
-      }
+      } else { flagsWrap.style.display = "none"; }
 
       const sc = d.scores;
       document.getElementById("scoreTotal").textContent = `${sc.total} / 10`;
@@ -1519,11 +2532,39 @@
           </div>
         `);
       }
-      if (hsCards.length) {
-        hsWrap.style.display = "block";
-        document.getElementById("healthGrid").innerHTML = hsCards.join("");
+      if (hsCards.length) { hsWrap.style.display = "block"; document.getElementById("healthGrid").innerHTML = hsCards.join(""); }
+      else { hsWrap.style.display = "none"; }
+
+      // Фильтры супер-инвесторов
+      const superWrap = document.getElementById("superWrap");
+      const superNote = document.getElementById("superNote");
+      const superGrid = document.getElementById("superGrid");
+      const superHint = document.getElementById("superHint");
+      const si = d.super_investors;
+      if (si && si.applicable === false) {
+        superWrap.style.display = "block";
+        superNote.textContent = si.note || "Неприменимо для финансового сектора.";
+        superNote.style.display = "block";
+        superGrid.style.display = "none";
+        superHint.style.display = "none";
+      } else if (si && Array.isArray(si.screens) && si.screens.length) {
+        superWrap.style.display = "block";
+        superNote.style.display = "none";
+        superGrid.style.display = "grid";
+        superHint.style.display = "block";
+        superGrid.innerHTML = si.screens.map(s => {
+          const cls = s.tone === "good" ? "c-green" : (s.tone === "bad" ? "c-red" : "c-amber");
+          return `
+            <button type="button" class="super-card" onclick="openSuperModal('${esc(s.id)}')">
+              <div class="si-top"><div class="si-name">${esc(s.name)}</div><span class="si-arrow">›</span></div>
+              <div class="si-sub">${esc(s.subtitle)}</div>
+              <div class="si-score ${cls}">${s.score} / ${s.max}</div>
+              <div class="si-verdict ${cls}">${esc(s.verdict)}</div>
+            </button>
+          `;
+        }).join("");
       } else {
-        hsWrap.style.display = "none";
+        superWrap.style.display = "none";
       }
 
       // 2. ОЦЕНКА
@@ -1541,9 +2582,7 @@
         document.getElementById("dcfVal").textContent = `Заложенный рост прибыли: ${g > 0 ? "+" : ""}${g}% в год (на 5 лет)`;
         document.getElementById("dcfBasis").textContent = `База расчёта: ${d.reverse_dcf.basis || "P/E (TTM)"}`;
         document.getElementById("dcfComment").textContent = d.reverse_dcf.comment;
-      } else {
-        dcfBox.style.display = "none";
-      }
+      } else { dcfBox.style.display = "none"; }
 
       document.getElementById("mEv").textContent = m.ev_b !== null && m.ev_b !== undefined ? fmtMoney(m.ev_b, sign, "млрд", 2) : "-";
       document.getElementById("mEvEbitda").textContent = fmt(m.ev_ebitda, "x");
@@ -1564,41 +2603,22 @@
         const upMean = pt.upside_mean_pct;
         const clsMean = upMean >= 0 ? "c-green" : "c-red";
         const medVal = pt.median || pt.mean;
-        const upMedian = (pt.median && d.price && d.price > 0)
-          ? Math.round(((pt.median / d.price) - 1) * 1000) / 10
-          : upMean;
+        const upMedian = (pt.median && d.price && d.price > 0) ? Math.round(((pt.median / d.price) - 1) * 1000) / 10 : upMean;
         const clsMedian = (upMedian !== null && upMedian >= 0) ? "c-green" : "c-red";
 
         document.getElementById("targetHeadline").innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-            <div>
-              <div style="font-size:12px;color:var(--muted);">Средняя целевая цена</div>
-              <div style="font-size:22px;font-weight:800;">${esc(fmtMoney(pt.mean, sign, "", 2))}</div>
-            </div>
+            <div><div style="font-size:12px;color:var(--muted);">Средняя целевая цена</div><div style="font-size:22px;font-weight:800;">${esc(fmtMoney(pt.mean, sign, "", 2))}</div></div>
             <div class="stat-v ${clsMean}" style="font-size:14px;">${upMean >= 0 ? "+" : ""}${upMean}% от текущей цены</div>
           </div>
         `;
         const fmtUp = (u) => (u !== null && u !== undefined) ? `${u >= 0 ? "+" : ""}${u}%` : "-";
         document.getElementById("targetGrid").innerHTML = `
-          <div class="target-cell">
-            <div class="tg-k">Мин. цель</div>
-            <div class="tg-v">${pt.low ? esc(fmtMoney(pt.low, sign, "", 2)) : "-"}</div>
-            <div class="tg-s ${pt.upside_low_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_low_pct)}</div>
-          </div>
-          <div class="target-cell mid">
-            <div class="tg-k">Медиана</div>
-            <div class="tg-v">${esc(fmtMoney(medVal, sign, "", 2))}</div>
-            <div class="tg-s ${clsMedian}">${fmtUp(upMedian)}</div>
-          </div>
-          <div class="target-cell">
-            <div class="tg-k">Макс. цель</div>
-            <div class="tg-v">${pt.high ? esc(fmtMoney(pt.high, sign, "", 2)) : "-"}</div>
-            <div class="tg-s ${pt.upside_high_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_high_pct)}</div>
-          </div>
+          <div class="target-cell"><div class="tg-k">Мин. цель</div><div class="tg-v">${pt.low ? esc(fmtMoney(pt.low, sign, "", 2)) : "-"}</div><div class="tg-s ${pt.upside_low_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_low_pct)}</div></div>
+          <div class="target-cell mid"><div class="tg-k">Медиана</div><div class="tg-v">${esc(fmtMoney(medVal, sign, "", 2))}</div><div class="tg-s ${clsMedian}">${fmtUp(upMedian)}</div></div>
+          <div class="target-cell"><div class="tg-k">Макс. цель</div><div class="tg-v">${pt.high ? esc(fmtMoney(pt.high, sign, "", 2)) : "-"}</div><div class="tg-s ${pt.upside_high_pct >= 0 ? "c-green" : "c-red"}">${fmtUp(pt.upside_high_pct)}</div></div>
         `;
-      } else {
-        tWrap.style.display = "none";
-      }
+      } else { tWrap.style.display = "none"; }
 
       const ffWrap = document.getElementById("finForecastWrap");
       const ff = d.financial_forecast;
@@ -1608,13 +2628,7 @@
         const cell = (title, val, gr) => {
           const gTxt = (gr !== null && gr !== undefined) ? `${gr >= 0 ? "+" : ""}${gr}% г/г` : "прогноз";
           const gCls = (gr !== null && gr !== undefined) ? (gr >= 0 ? "c-green" : "c-red") : "";
-          return `
-            <div class="kpi-mini">
-              <div class="km-title"><span>${esc(title)}</span></div>
-              <div class="km-val">${esc(val)}</div>
-              <div class="km-sub ${gCls}" style="font-weight:700;">${esc(gTxt)}</div>
-            </div>
-          `;
+          return `<div class="kpi-mini"><div class="km-title"><span>${esc(title)}</span></div><div class="km-val">${esc(val)}</div><div class="km-sub ${gCls}" style="font-weight:700;">${esc(gTxt)}</div></div>`;
         };
         const items = [];
         if (ff.rev_curr_y) items.push(cell("Выручка (тек. год)", fmtMoney(ff.rev_curr_y.avg_b, sign, "млрд", 2), ff.rev_curr_y.growth_pct));
@@ -1622,13 +2636,10 @@
         if (ff.eps_curr_y) items.push(cell("EPS (тек. год)", fmtMoney(ff.eps_curr_y.avg, sign, "", 2), ff.eps_curr_y.growth_pct));
         if (ff.eps_next_y) items.push(cell("EPS (след. год)", fmtMoney(ff.eps_next_y.avg, sign, "", 2), ff.eps_next_y.growth_pct));
         document.getElementById("finForecastGrid").innerHTML = `<div class="kpi-grid" style="margin-bottom:0;">${items.join("")}</div>`;
-      } else {
-        ffWrap.style.display = "none";
-      }
+      } else { ffWrap.style.display = "none"; }
 
       const analystWrap = document.getElementById("analystWrap");
-      const hasAnalyst = d.analyst && (d.analyst.buy + d.analyst.hold + d.analyst.sell > 0);
-      if (hasAnalyst) {
+      if (d.analyst && (d.analyst.buy + d.analyst.hold + d.analyst.sell > 0)) {
         forecastAny = true;
         const tot = d.analyst.buy + d.analyst.hold + d.analyst.sell;
         const bPct = Math.round((d.analyst.buy / tot) * 100);
@@ -1641,20 +2652,10 @@
             <span style="font-size:12.5px;color:var(--muted);">Оценок аналитиков: ${tot}</span>
             <span class="pill ${rCls}">${esc(d.analyst.rating || "Консенсус")}</span>
           </div>
-          <div class="analyst-bar">
-            <div class="ab-buy" style="width:${bPct}%"></div>
-            <div class="ab-hold" style="width:${hPct}%"></div>
-            <div class="ab-sell" style="width:${sPct}%"></div>
-          </div>
-          <div class="analyst-legend">
-            <span class="c-green">Покупать: ${d.analyst.buy}</span>
-            <span class="c-amber">Держать: ${d.analyst.hold}</span>
-            <span class="c-red">Продавать: ${d.analyst.sell}</span>
-          </div>
+          <div class="analyst-bar"><div class="ab-buy" style="width:${bPct}%"></div><div class="ab-hold" style="width:${hPct}%"></div><div class="ab-sell" style="width:${sPct}%"></div></div>
+          <div class="analyst-legend"><span class="c-green">Покупать: ${d.analyst.buy}</span><span class="c-amber">Держать: ${d.analyst.hold}</span><span class="c-red">Продавать: ${d.analyst.sell}</span></div>
         `;
-      } else {
-        analystWrap.style.display = "none";
-      }
+      } else { analystWrap.style.display = "none"; }
 
       const earnWrap = document.getElementById("earningsWrap");
       if (d.earnings && d.earnings.length) {
@@ -1664,16 +2665,9 @@
           const beat = e.surprise_pct !== null && e.surprise_pct >= 0;
           const pillCls = e.surprise_pct === null ? "mid" : (beat ? "good" : "bad");
           const pillTxt = e.surprise_pct === null ? "-" : `${beat ? "Beat +" : "Miss "}${e.surprise_pct}%`;
-          return `
-            <div class="earn-row">
-              <span><strong>${esc(e.period || "Кв.")}</strong> · факт ${fmt(e.actual, "", 2)} / прогн. ${fmt(e.estimate, "", 2)}</span>
-              <span class="pill ${pillCls}">${esc(pillTxt)}</span>
-            </div>
-          `;
+          return `<div class="earn-row"><span><strong>${esc(e.period || "Кв.")}</strong> · факт ${fmt(e.actual, "", 2)} / прогн. ${fmt(e.estimate, "", 2)}</span><span class="pill ${pillCls}">${esc(pillTxt)}</span></div>`;
         }).join("");
-      } else {
-        earnWrap.style.display = "none";
-      }
+      } else { earnWrap.style.display = "none"; }
       document.getElementById("forecastEmpty").style.display = forecastAny ? "none" : "block";
 
       // 4. ФИНАНСЫ
@@ -1684,25 +2678,10 @@
         const rows = d.annual_history.map(r => {
           const gCls = r.rev_growth_pct === null ? "" : (r.rev_growth_pct >= 0 ? "c-green" : "c-red");
           const gTxt = r.rev_growth_pct === null ? "-" : `${r.rev_growth_pct >= 0 ? "+" : ""}${r.rev_growth_pct}%`;
-          return `
-            <tr class="${r.year === 'TTM' ? 'peer-row-cur' : ''}">
-              <td>${esc(r.year)}</td>
-              <td>${r.revenue_b !== null ? esc(fmtMoney(r.revenue_b, sign, "", 2)) + "B" : "-"}</td>
-              <td class="${gCls}">${esc(gTxt)}</td>
-              <td>${r.op_income_b !== null ? esc(fmtMoney(r.op_income_b, sign, "", 2)) + "B" : "-"}</td>
-              <td>${r.net_income_b !== null ? esc(fmtMoney(r.net_income_b, sign, "", 2)) + "B" : "-"}</td>
-            </tr>
-          `;
+          return `<tr class="${r.year === 'TTM' ? 'peer-row-cur' : ''}"><td>${esc(r.year)}</td><td>${r.revenue_b !== null ? esc(fmtMoney(r.revenue_b, sign, "", 2)) + "B" : "-"}</td><td class="${gCls}">${esc(gTxt)}</td><td>${r.op_income_b !== null ? esc(fmtMoney(r.op_income_b, sign, "", 2)) + "B" : "-"}</td><td>${r.net_income_b !== null ? esc(fmtMoney(r.net_income_b, sign, "", 2)) + "B" : "-"}</td></tr>`;
         }).join("");
-        document.getElementById("finTableWrap").innerHTML = `
-          <table class="peer-table">
-            <thead><tr><th>Период</th><th>Выручка</th><th>Рост</th><th>Опер.</th><th>Чист.</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        `;
-      } else {
-        finWrap.style.display = "none";
-      }
+        document.getElementById("finTableWrap").innerHTML = `<table class="peer-table"><thead><tr><th>Период</th><th>Выручка</th><th>Рост</th><th>Опер.</th><th>Чист.</th></tr></thead><tbody>${rows}</tbody></table>`;
+      } else { finWrap.style.display = "none"; }
 
       document.getElementById("cfChartWrap").style.display = (d.cashflow_history && d.cashflow_history.length) ? "block" : "none";
 
@@ -1710,33 +2689,23 @@
       if (d.balance_sheet && (d.balance_sheet.cash_b > 0 || d.balance_sheet.debt_b > 0)) {
         const bs = d.balance_sheet;
         const isNetCash = bs.net_cash_b >= 0;
-        const netDisplay = fmtSignedMoney(bs.net_cash_b, sign, "млрд", 2);
-        const asOfTxt = bs.as_of ? ` (отчёт ${bs.as_of})` : "";
         cdWrap.style.display = "block";
         document.getElementById("cashDebtHeader").innerHTML = `
           <div class="cd-head">
-            <strong style="font-size:13.5px;">${esc(bs.status)}: ${esc(netDisplay)}</strong>
+            <strong style="font-size:13.5px;">${esc(bs.status)}: ${esc(fmtSignedMoney(bs.net_cash_b, sign, "млрд", 2))}</strong>
             <span class="pill ${isNetCash ? "good" : "mid"}">${isNetCash ? "Запас прочности" : "Есть чистый долг"}</span>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
             <span>Кэш: <strong class="c-green">${esc(fmtMoney(bs.cash_b, sign, "млрд", 2))}</strong></span>
             <span>Долг: <strong class="c-amber">${esc(fmtMoney(bs.debt_b, sign, "млрд", 2))}</strong></span>
           </div>
-          ${asOfTxt ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Актуальный баланс${esc(asOfTxt)}</div>` : ""}
+          ${bs.as_of ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;">Актуальный баланс (отчёт ${esc(bs.as_of)})</div>` : ""}
         `;
         const extraRows = [];
-        if (bs.working_capital_b !== null && bs.working_capital_b !== undefined) {
-          extraRows.push(`<div class="stat-row"><span class="stat-k">Оборотный капитал (Working Capital)</span><span class="stat-v">${esc(fmtMoney(bs.working_capital_b, sign, "млрд", 2))}</span></div>`);
-        }
-        if (bs.equity_b !== null && bs.equity_b !== undefined) {
-          extraRows.push(`<div class="stat-row"><span class="stat-k">Собственный капитал (Book Value)</span><span class="stat-v">${esc(fmtMoney(bs.equity_b, sign, "млрд", 2))}</span></div>`);
-        }
-        document.getElementById("cashDebtExtra").innerHTML = extraRows.length
-          ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:4px;">${extraRows.join("")}</div>`
-          : "";
-      } else {
-        cdWrap.style.display = "none";
-      }
+        if (bs.working_capital_b !== null && bs.working_capital_b !== undefined) extraRows.push(`<div class="stat-row"><span class="stat-k">Оборотный капитал (Working Capital)</span><span class="stat-v">${esc(fmtMoney(bs.working_capital_b, sign, "млрд", 2))}</span></div>`);
+        if (bs.equity_b !== null && bs.equity_b !== undefined) extraRows.push(`<div class="stat-row"><span class="stat-k">Собственный капитал (Book Value)</span><span class="stat-v">${esc(fmtMoney(bs.equity_b, sign, "млрд", 2))}</span></div>`);
+        document.getElementById("cashDebtExtra").innerHTML = extraRows.length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:4px;">${extraRows.join("")}</div>` : "";
+      } else { cdWrap.style.display = "none"; }
 
       document.getElementById("mRoic").textContent = fmt(m.roic, "%");
       document.getElementById("mRoe").textContent = fmt(m.roe, "%");
@@ -1753,11 +2722,7 @@
       document.getElementById("mDebt").textContent = fmt(m.debt_to_equity, "x", 2);
       document.getElementById("mCr").textContent = fmt(m.current_ratio, "x", 2);
 
-      if (m.div_yield === 0) {
-        document.getElementById("mDiv").textContent = "0% (не платит)";
-      } else {
-        document.getElementById("mDiv").textContent = fmt(m.div_yield, "%", 2);
-      }
+      document.getElementById("mDiv").textContent = m.div_yield === 0 ? "0% (не платит)" : fmt(m.div_yield, "%", 2);
       document.getElementById("mPayout").textContent = m.payout_ratio === 0 ? "0%" : fmt(m.payout_ratio, "%", 1);
       document.getElementById("mFcfPayout").textContent = m.fcf_payout_ratio === 0 ? "0%" : fmt(m.fcf_payout_ratio, "%", 1);
 
@@ -1765,12 +2730,9 @@
       if (d.share_change) {
         const scg = d.share_change;
         shareRow.style.display = "flex";
-        const cls = scg.tone === "good" ? "c-green" : (scg.tone === "bad" ? "c-red" : "");
-        document.getElementById("mShares").className = "stat-v " + cls;
+        document.getElementById("mShares").className = "stat-v " + (scg.tone === "good" ? "c-green" : (scg.tone === "bad" ? "c-red" : ""));
         document.getElementById("mShares").textContent = `${scg.yoy_pct > 0 ? "+" : ""}${scg.yoy_pct}% (${scg.tone === "good" ? "байбэк" : (scg.tone === "bad" ? "размытие" : "стабильно")})`;
-      } else {
-        shareRow.style.display = "none";
-      }
+      } else { shareRow.style.display = "none"; }
 
       const byEl = document.getElementById("mBuybackY");
       byEl.textContent = m.buyback_yield !== null && m.buyback_yield !== undefined ? `${m.buyback_yield > 0 ? "+" : ""}${Number(m.buyback_yield).toFixed(2)}%` : "-";
@@ -1780,41 +2742,17 @@
       if (m.shareholder_yield !== null && m.shareholder_yield !== undefined) {
         shYEl.textContent = `${m.shareholder_yield > 0 ? "+" : ""}${Number(m.shareholder_yield).toFixed(2)}%`;
         shYEl.className = "stat-v " + (m.shareholder_yield > 0 ? "c-green" : (m.shareholder_yield < 0 ? "c-red" : "c-cyan"));
-      } else {
-        shYEl.textContent = "-";
-        shYEl.className = "stat-v";
-      }
+      } else { shYEl.textContent = "-"; shYEl.className = "stat-v"; }
 
       // 5. РЫНОК И ТЕХ.
       const peersWrap = document.getElementById("peersWrap");
       if (d.peers && d.peers.length) {
         peersWrap.style.display = "block";
         const curPe = m.pe || m.forward_pe;
-        const rows = [
-          `<tr class="peer-row-cur">
-            <td>${esc(d.ticker)}</td>
-            <td>${fmt(curPe, "x")}</td>
-            <td>${m.rev_growth !== null ? (m.rev_growth > 0 ? "+" : "") + m.rev_growth + "%" : "-"}</td>
-            <td>${fmt(m.net_margin, "%")}</td>
-          </tr>`
-        ].concat(d.peers.map(p => `
-          <tr>
-            <td><span class="peer-link" onclick="runCompany('${esc(p.ticker)}')">${esc(p.ticker)}</span></td>
-            <td>${fmt(p.pe, "x")}</td>
-            <td>${p.rev_growth !== null ? (p.rev_growth > 0 ? "+" : "") + p.rev_growth + "%" : "-"}</td>
-            <td>${fmt(p.net_margin, "%")}</td>
-          </tr>
-        `)).join("");
-        document.getElementById("peersBlock").innerHTML = `
-          <table class="peer-table">
-            <thead><tr><th>Тикер</th><th>P/E</th><th>Рост выр.</th><th>Чист. маржа</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Нажмите на тикер конкурента, чтобы открыть его разбор.</div>
-        `;
-      } else {
-        peersWrap.style.display = "none";
-      }
+        const rows = [`<tr class="peer-row-cur"><td>${esc(d.ticker)}</td><td>${fmt(curPe, "x")}</td><td>${m.rev_growth !== null ? (m.rev_growth > 0 ? "+" : "") + m.rev_growth + "%" : "-"}</td><td>${fmt(m.net_margin, "%")}</td></tr>`]
+          .concat(d.peers.map(p => `<tr><td><span class="peer-link" onclick="runCompany('${esc(p.ticker)}')">${esc(p.ticker)}</span></td><td>${fmt(p.pe, "x")}</td><td>${p.rev_growth !== null ? (p.rev_growth > 0 ? "+" : "") + p.rev_growth + "%" : "-"}</td><td>${fmt(p.net_margin, "%")}</td></tr>`)).join("");
+        document.getElementById("peersBlock").innerHTML = `<table class="peer-table"><thead><tr><th>Тикер</th><th>P/E</th><th>Рост выр.</th><th>Чист. маржа</th></tr></thead><tbody>${rows}</tbody></table><div style="font-size:11px;color:var(--muted);margin-top:8px;">Нажмите на тикер конкурента, чтобы открыть его разбор.</div>`;
+      } else { peersWrap.style.display = "none"; }
 
       const shortWrap = document.getElementById("shortWrap");
       const ss = d.share_stats;
@@ -1827,12 +2765,8 @@
         if (ss.inst_pct !== undefined && ss.inst_pct !== null) rows.push(["Доля институционалов", `${Number(ss.inst_pct).toFixed(1)}%`]);
         if (ss.insider_pct !== undefined && ss.insider_pct !== null) rows.push(["Доля инсайдеров", `${Number(ss.insider_pct).toFixed(2)}%`]);
         if (ss.float_m !== undefined && ss.float_m !== null) rows.push(["Акций в свободном обращении (Float)", fmtSharesM(ss.float_m)]);
-        document.getElementById("shortBlock").innerHTML = rows.map(([k, v]) => `
-          <div class="stat-row"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>
-        `).join("");
-      } else {
-        shortWrap.style.display = "none";
-      }
+        document.getElementById("shortBlock").innerHTML = rows.map(([k, v]) => `<div class="stat-row"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>`).join("");
+      } else { shortWrap.style.display = "none"; }
 
       const insWrap = document.getElementById("insidersWrap");
       if (d.insiders) {
@@ -1844,21 +2778,11 @@
             <strong style="font-size:13.5px;">${esc(ins.verdict)}</strong>
             <span class="pill ${toneCls}">${esc(fmtSignedMoney(ins.net_usd_m, "$", "млн", 2))}</span>
           </div>
-          <div class="stat-row">
-            <span class="stat-k">Покупки на рынке (код P)</span>
-            <span class="stat-v c-green">${esc(fmtMoney(ins.buy_usd_m, "$", "млн", 2))} (${ins.buy_cnt} сд.)</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-k">Продажи на рынке (код S)</span>
-            <span class="stat-v c-red">${esc(fmtMoney(ins.sell_usd_m, "$", "млн", 2))} (${ins.sell_cnt} сд.)</span>
-          </div>
-          <div style="font-size:11px;color:var(--muted);margin-top:8px;">
-            Учтены только открытые рыночные сделки за ${ins.period_months || 12} мес. без опционов и RSU-грантов.
-          </div>
+          <div class="stat-row"><span class="stat-k">Покупки на рынке (код P)</span><span class="stat-v c-green">${esc(fmtMoney(ins.buy_usd_m, "$", "млн", 2))} (${ins.buy_cnt} сд.)</span></div>
+          <div class="stat-row"><span class="stat-k">Продажи на рынке (код S)</span><span class="stat-v c-red">${esc(fmtMoney(ins.sell_usd_m, "$", "млн", 2))} (${ins.sell_cnt} сд.)</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Учтены только открытые рыночные сделки за ${ins.period_months || 12} мес. без опционов и RSU-грантов.</div>
         `;
-      } else {
-        insWrap.style.display = "none";
-      }
+      } else { insWrap.style.display = "none"; }
 
       const techWrap = document.getElementById("techWrap");
       if (d.technicals) {
@@ -1871,19 +2795,13 @@
         document.getElementById("tRsiTag").textContent = t.rsi_tag;
         document.getElementById("tMacd").textContent = t.macd_tag;
         document.getElementById("tMacd").className = "tc-v " + (t.macd_tag.includes("Быч") ? "c-green" : "c-amber");
-
         const c52El = document.getElementById("tChg52");
         if (t.change_52w_pct !== null && t.change_52w_pct !== undefined) {
           c52El.textContent = `${t.change_52w_pct >= 0 ? "+" : ""}${t.change_52w_pct}%`;
           c52El.className = "tc-v " + (t.change_52w_pct >= 0 ? "c-green" : "c-red");
-        } else {
-          c52El.textContent = "-";
-          c52El.className = "tc-v";
-        }
+        } else { c52El.textContent = "-"; c52El.className = "tc-v"; }
         document.getElementById("tVol20").textContent = t.avg_vol_20d_m ? `Ср. объём (20д): ${Number(t.avg_vol_20d_m).toFixed(2)}M` : `Позиция в 52W: ${t.pos_52w_pct}%`;
-      } else {
-        techWrap.style.display = "none";
-      }
+      } else { techWrap.style.display = "none"; }
 
       const newsWrap = document.getElementById("newsWrap");
       const filteredNews = filterRelevantNews(d.news, d.ticker, d.name);
@@ -1895,9 +2813,7 @@
             <div class="news-meta">${esc(n.source)}${n.date ? " · " + esc(n.date) : ""}</div>
           </a>
         `).join("");
-      } else {
-        newsWrap.style.display = "none";
-      }
+      } else { newsWrap.style.display = "none"; }
 
       // 6. ПРОФИЛЬ
       const cp = d.company_profile || {};
@@ -1918,38 +2834,24 @@
         const shortHost = cleanUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
         webHtml = `<div class="stat-row"><span class="stat-k">Официальный сайт</span><a href="${esc(cleanUrl)}" target="_blank" rel="noopener" class="stat-v c-cyan" style="text-decoration:underline;">${esc(shortHost)}</a></div>`;
       }
-      document.getElementById("passportBlock").innerHTML = passRows.map(([k, v]) => `
-        <div class="stat-row"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>
-      `).join("") + webHtml;
+      document.getElementById("passportBlock").innerHTML = passRows.map(([k, v]) => `<div class="stat-row"><span class="stat-k">${esc(k)}</span><span class="stat-v">${esc(v)}</span></div>`).join("") + webHtml;
 
       const execsWrap = document.getElementById("execsWrap");
       if (cp.executives && cp.executives.length) {
         execsWrap.style.display = "block";
-        document.getElementById("execsBlock").innerHTML = cp.executives.map(ex => `
-          <div class="exec-row"><div class="exec-name">${esc(ex.name)}</div><div class="exec-title">${esc(ex.title)}</div></div>
-        `).join("");
-      } else {
-        execsWrap.style.display = "none";
-      }
+        document.getElementById("execsBlock").innerHTML = cp.executives.map(ex => `<div class="exec-row"><div class="exec-name">${esc(ex.name)}</div><div class="exec-title">${esc(ex.title)}</div></div>`).join("");
+      } else { execsWrap.style.display = "none"; }
 
       const splitsWrap = document.getElementById("splitsWrap");
       if (d.splits && d.splits.length) {
         splitsWrap.style.display = "block";
-        document.getElementById("splitsBlock").innerHTML = d.splits.map(sp => `
-          <div class="stat-row"><span class="stat-k">${esc(sp.date)}</span><span class="stat-v c-cyan">${esc(sp.ratio)}</span></div>
-        `).join("");
-      } else {
-        splitsWrap.style.display = "none";
-      }
+        document.getElementById("splitsBlock").innerHTML = d.splits.map(sp => `<div class="stat-row"><span class="stat-k">${esc(sp.date)}</span><span class="stat-v c-cyan">${esc(sp.ratio)}</span></div>`).join("");
+      } else { splitsWrap.style.display = "none"; }
 
       const descWrap = document.getElementById("descWrap");
       const fullDesc = cp.summary_ru || (d.profile && d.profile.business);
-      if (fullDesc) {
-        descWrap.style.display = "block";
-        document.getElementById("descBlock").textContent = fullDesc;
-      } else {
-        descWrap.style.display = "none";
-      }
+      if (fullDesc) { descWrap.style.display = "block"; document.getElementById("descBlock").textContent = fullDesc; }
+      else { descWrap.style.display = "none"; }
 
       document.getElementById("updAt").textContent = `Обновлено: ${d.updated_at} · Канал «От тенге к миллионам»`;
       switchTab("overview");
@@ -1969,17 +2871,11 @@
       try {
         const resp = await authFetch(`/api/company?ticker=${encodeURIComponent(raw)}`);
         const data = await resp.json();
-        if (resp.status === 401) {
-          throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
-        }
+        if (resp.status === 401) throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
         if (!resp.ok) throw new Error(data.detail || "Не удалось загрузить данные по компании.");
         renderCompany(data);
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        goBtn.disabled = false;
-        goBtn.textContent = "Анализ";
-      }
+      } catch (err) { showError(err.message); }
+      finally { goBtn.disabled = false; goBtn.textContent = "Анализ"; }
     }
 
     let timer = null;
@@ -2012,4 +2908,5 @@
     document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) dropdown.classList.remove("open"); });
   </script>
 </body>
+
 </html>

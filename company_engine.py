@@ -490,7 +490,7 @@ def _finnhub_get(endpoint: str, params: dict, ttl_sec: int) -> dict | list | Non
 
 
 def _fetch_finviz_snapshot(symbol: str) -> dict:
-    """Объединяет все блоки snapshot-table2 Finviz (включая шорты, доли, Target Price, Forward P/E, PEG)."""
+    """Объединяет все блоки snapshot-table2 Finviz (шорты, доли, Target Price, Forward P/E, PEG)."""
     cache_key = f"fv_snap_v4:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200)
     if cached is not None:
@@ -630,13 +630,11 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
     target_y0 = (last_fy + 1) if (last_fy and 2020 <= last_fy <= now_year + 1) else now_year
     target_y1 = target_y0 + 1
 
-    # 1. Прогнозы и целевые цены (/forecast/)
     try:
         resp = _http_get_chrome(f"https://stockanalysis.com/stocks/{sa_sym}/forecast/", timeout=7)
         body = getattr(resp, "text", "") or ""
         if getattr(resp, "status_code", None) == 200 and body:
             tables = _extract_html_tables(body)
-
             pt = {}
             for tbl in tables:
                 rows = tbl["rows"]
@@ -700,10 +698,8 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
 
             if pt.get("mean"):
                 out["price_targets"] = {
-                    "low": pt.get("low"),
-                    "mean": pt.get("mean"),
-                    "median": pt.get("median") or pt.get("mean"),
-                    "high": pt.get("high"),
+                    "low": pt.get("low"), "mean": pt.get("mean"),
+                    "median": pt.get("median") or pt.get("mean"), "high": pt.get("high"),
                 }
 
             fc: dict = {}
@@ -746,9 +742,7 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
                                     fc[e_key] = {"avg": round(ev, 2), "growth_pct": round(eg, 1) if eg is not None else None}
 
                 hdr_l = [c.lower() for c in hdr]
-                has_rev_col = any("revenue" in c and "growth" not in c for c in hdr_l)
-                has_eps_col = any("eps" in c and "growth" not in c for c in hdr_l)
-                if has_rev_col or has_eps_col:
+                if any("revenue" in c and "growth" not in c for c in hdr_l) or any("eps" in c and "growth" not in c for c in hdr_l):
                     c_rev = next((i for i, c in enumerate(hdr_l) if "revenue" in c and "growth" not in c), None)
                     c_rev_g = next((i for i, c in enumerate(hdr_l) if "revenue" in c and "growth" in c), None)
                     c_eps = next((i for i, c in enumerate(hdr_l) if "eps" in c and "growth" not in c), None)
@@ -778,18 +772,15 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
                                 if ev is not None:
                                     fc[e_key] = {"avg": round(ev, 2), "growth_pct": round(eg, 1) if eg is not None else None}
 
-            if "rev_curr_y" in fc and "rev_next_y" in fc:
-                if fc["rev_next_y"]["growth_pct"] is None and fc["rev_curr_y"]["avg_b"] > 0:
-                    fc["rev_next_y"]["growth_pct"] = round(((fc["rev_next_y"]["avg_b"] / fc["rev_curr_y"]["avg_b"]) - 1) * 100, 1)
-            if "eps_curr_y" in fc and "eps_next_y" in fc:
-                if fc["eps_next_y"]["growth_pct"] is None and fc["eps_curr_y"]["avg"] > 0:
-                    fc["eps_next_y"]["growth_pct"] = round(((fc["eps_next_y"]["avg"] / fc["eps_curr_y"]["avg"]) - 1) * 100, 1)
+            if "rev_curr_y" in fc and "rev_next_y" in fc and fc["rev_next_y"]["growth_pct"] is None and fc["rev_curr_y"]["avg_b"] > 0:
+                fc["rev_next_y"]["growth_pct"] = round(((fc["rev_next_y"]["avg_b"] / fc["rev_curr_y"]["avg_b"]) - 1) * 100, 1)
+            if "eps_curr_y" in fc and "eps_next_y" in fc and fc["eps_next_y"]["growth_pct"] is None and fc["eps_curr_y"]["avg"] > 0:
+                fc["eps_next_y"]["growth_pct"] = round(((fc["eps_next_y"]["avg"] / fc["eps_curr_y"]["avg"]) - 1) * 100, 1)
             if fc:
                 out["financial_forecast"] = fc
     except Exception as e:
         logger.warning("[stockanalysis] %s /forecast/ error: %s", symbol, e)
 
-    # 2. Структура акций и Шорты (/statistics/)
     try:
         resp_s = _http_get_chrome(f"https://stockanalysis.com/stocks/{sa_sym}/statistics/", timeout=7)
         body_s = getattr(resp_s, "text", "") or ""
@@ -831,7 +822,6 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
     except Exception as e:
         logger.warning("[stockanalysis] %s /statistics/ error: %s", symbol, e)
 
-    # 3. Профиль и руководство (/company/)
     try:
         resp_c = _http_get_chrome(f"https://stockanalysis.com/stocks/{sa_sym}/company/", timeout=7)
         body_c = getattr(resp_c, "text", "") or ""
@@ -878,8 +868,7 @@ def _fetch_stockanalysis_extra(symbol: str, last_fy: int | None = None) -> dict:
     if out:
         logger.info(
             "[stockanalysis] %s loaded: targets=%s forecast=%s sh=%s execs=%s city=%s",
-            symbol,
-            bool(out.get("price_targets")),
+            symbol, bool(out.get("price_targets")),
             list((out.get("financial_forecast") or {}).keys()),
             len(out.get("share_stats") or {}),
             len((out.get("company_info") or {}).get("executives") or []),
@@ -919,7 +908,7 @@ def _fetch_yf_history(symbol: str) -> pd.DataFrame:
 
 def _fetch_yf_deep_financials(symbol: str) -> dict:
     """Фундаментальная база из yfinance + quoteSummary (4 года + TTM)."""
-    cache_key = f"yf_deep_v11:{symbol}"
+    cache_key = f"yf_deep_v12:{symbol}"
     cached = _cache_get(cache_key, ttl_sec=43200, partial_ttl_sec=PARTIAL_DEEP_TTL_SEC)
     if cached is not None:
         return cached
@@ -1146,6 +1135,12 @@ def _fetch_yf_deep_financials(symbol: str) -> dict:
         out["has_fcf"] = fcf_0 is not None
         out["fcf_positive"] = bool(fcf_0 is not None and fcf_0 > 0)
         out["div_paid"] = bool(div_paid_0 and abs(div_paid_0) > 0)
+
+        # Новые поля для чек-листов супер-инвесторов: FCF / Net Income и Debt / EBITDA
+        if fcf_0 is not None and ni_0 and ni_0 > 0:
+            out["fcf_to_ni"] = round(fcf_0 / ni_0, 2)
+        if debt_0 is not None and ebitda_0 and ebitda_0 > 0:
+            out["debt_to_ebitda"] = round(debt_0 / ebitda_0, 2)
 
         sh_0, sh_1 = _val_yoy_pair(q_inc, ["Diluted Average Shares", "Basic Average Shares"], 0, 4)
         if sh_0 is None:
@@ -1583,7 +1578,7 @@ def _fetch_company_news(symbol: str) -> list[dict]:
     return out
 
 
-# ---------------- Математика: Теханализ, Reverse DCF, Скоринг, Флаги ----------------
+# ---------------- Математика: Теханализ, Reverse DCF, Скоринг, Флаги, Супер-инвесторы ----------------
 
 def _sample_chart(df: pd.DataFrame, tail_n: int, max_pts: int, date_fmt: str) -> dict:
     sub = df.tail(tail_n)
@@ -1799,6 +1794,168 @@ def _score_company(m: dict, sector: str, fin_fc: dict | None = None, health_scor
     }
 
 
+def _calc_superinvestor_screens(
+    m: dict,
+    mcap_b: float | None,
+    annual_history: list,
+    cashflow_history: list,
+    bal_sheet: dict | None,
+    share_chg: dict | None,
+    is_financial: bool,
+    sign: str = "$",
+) -> dict:
+    """
+    Чек-листы 4 супер-инвесторов: Билл Акман, Уоррен Баффетт, Питер Линч, Бенджамин Грэм.
+    Неприменимо к банкам/страховщикам из-за специфики баланса и FCF.
+    """
+    if is_financial:
+        return {
+            "applicable": False,
+            "note": "Чек-листы супер-инвесторов не применяются к банкам и финансовому сектору из-за специфики их отчётности (отсутствует классический FCF, EBITDA и Current Ratio).",
+            "screens": [],
+        }
+
+    def _chk(label: str, target: str, actual: str | None, passed: bool | None) -> dict:
+        return {"label": label, "target": target, "actual": actual or "нет данных", "passed": passed}
+
+    def _pack(sid: str, name: str, subtitle: str, desc: str, checks: list[dict]) -> dict:
+        evaluated = [c for c in checks if c["passed"] is not None]
+        score = sum(1 for c in evaluated if c["passed"])
+        mx = len(evaluated)
+        ratio = (score / mx) if mx > 0 else 0.0
+        if mx == 0:
+            tone, verdict = "mid", "Нет данных"
+        elif ratio >= 0.78:
+            tone, verdict = "good", "Сильное совпадение"
+        elif ratio >= 0.50:
+            tone, verdict = "mid", "Частично проходит"
+        else:
+            tone, verdict = "bad", "Не проходит"
+        return {
+            "id": sid, "name": name, "subtitle": subtitle, "desc": desc,
+            "score": score, "max": mx, "tone": tone, "verdict": verdict, "checks": checks,
+        }
+
+    # Исторические проверки (только полные финансовые годы, без TTM)
+    fy_rows = [r for r in (annual_history or []) if r.get("year") != "TTM"]
+    cf_fy_rows = [r for r in (cashflow_history or []) if r.get("year") != "TTM"]
+
+    # Прибыльность за все годы
+    ni_vals = [r["net_income_b"] for r in fy_rows if r.get("net_income_b") is not None]
+    all_profitable = (len(ni_vals) >= 3 and all(v > 0 for v in ni_vals)) if len(ni_vals) >= 3 else None
+    prof_actual = f"{sum(1 for v in ni_vals if v > 0)} из {len(ni_vals)} лет" if len(ni_vals) >= 3 else None
+
+    # Предсказуемость (Билл Акман): прибыль > 0, FCF > 0 все годы и нет обвала выручки > 5%
+    fcf_vals = [r["fcf_b"] for r in cf_fy_rows if r.get("fcf_b") is not None]
+    rev_g_vals = [r["rev_growth_pct"] for r in fy_rows if r.get("rev_growth_pct") is not None]
+    if len(ni_vals) >= 3 and len(fcf_vals) >= 3:
+        ni_ok = all(v > 0 for v in ni_vals)
+        fcf_ok = all(v > 0 for v in fcf_vals)
+        rev_ok = all(g >= -5.0 for g in rev_g_vals) if rev_g_vals else True
+        predictable = ni_ok and fcf_ok and rev_ok
+        if predictable:
+            pred_actual = f"Стабильна ({len(ni_vals)} г. в плюсе)"
+        elif not fcf_ok:
+            pred_actual = "Были годы с отриц. FCF"
+        elif not ni_ok:
+            pred_actual = "Были убыточные годы"
+        else:
+            pred_actual = "Был спад выручки > 5%"
+    else:
+        predictable, pred_actual = None, None
+
+    pe, fpe, pb = m.get("pe"), m.get("forward_pe"), m.get("pb")
+    pfcf, fcf_y, fcf_ni = m.get("p_fcf"), m.get("fcf_yield"), m.get("fcf_to_ni")
+    peg, rg = m.get("peg"), m.get("rev_growth")
+    gm, om, nm, fm = m.get("gross_margin"), m.get("op_margin"), m.get("net_margin"), m.get("fcf_margin")
+    roe, roic = m.get("roe"), m.get("roic")
+    de, d_ebitda, cr, ic = m.get("debt_to_equity"), m.get("debt_to_ebitda"), m.get("current_ratio"), m.get("interest_coverage")
+    div_y = m.get("div_yield")
+    has_net_cash = bool(bal_sheet and bal_sheet.get("net_cash_b", 0) > 0)
+
+    # 1. Билл Акман (Pershing Square — Quality & FCF)
+    if fcf_y is not None:
+        ack_val_pass = fcf_y >= 5.0
+        ack_val_act = f"{fcf_y:.2f}% (P/FCF {pfcf:.1f}x)" if pfcf else f"{fcf_y:.2f}%"
+    elif pfcf is not None and pfcf > 0:
+        ack_val_pass = pfcf <= 20.0
+        ack_val_act = f"P/FCF {pfcf:.1f}x"
+    elif fm is not None and fm <= 0:
+        ack_val_pass = False
+        ack_val_act = "Отриц. FCF"
+    else:
+        ack_val_pass, ack_val_act = None, None
+
+    ackman_checks = [
+        _chk("Капитализация", f"> {sign}2 млрд", f"{sign}{mcap_b:.2f} млрд" if mcap_b is not None else None, (mcap_b >= 2.0) if mcap_b is not None else None),
+        _chk("FCF Yield / P/FCF", "> 5% (P/FCF < 20x)", ack_val_act, ack_val_pass),
+        _chk("Конверсия FCF / Прибыль", "> 0.80", f"{fcf_ni:.2f}x" if fcf_ni is not None else None, (fcf_ni >= 0.8) if fcf_ni is not None else None),
+        _chk("Операционная маржа", "> 15%", f"{om:.1f}%" if om is not None else None, (om >= 15.0) if om is not None else None),
+        _chk("Отдача на капитал (ROIC)", "> 15%", f"{roic:.1f}%" if roic is not None else None, (roic >= 15.0) if roic is not None else None),
+        _chk("Долг / EBITDA", "< 4.0x", f"{d_ebitda:.2f}x" if d_ebitda is not None else ("Чистый кэш" if has_net_cash else None), (d_ebitda < 4.0) if d_ebitda is not None else (True if has_net_cash else None)),
+        _chk("Предсказуемость бизнеса", "Прибыль и FCF > 0 все годы", pred_actual, predictable),
+    ]
+
+    # 2. Уоррен Баффетт (Berkshire — Moat & Compounder)
+    buf_debt_pass = True if has_net_cash else ((de < 0.8) if de is not None else None)
+    buf_debt_act = f"Чистый кэш (D/E {de:.2f}x)" if (has_net_cash and de is not None) else ("Чистый кэш" if has_net_cash else (f"{de:.2f}x" if de is not None else None))
+    buf_sh_pass = (share_chg["yoy_pct"] <= 1.0) if (share_chg and share_chg.get("yoy_pct") is not None) else None
+    buf_sh_act = f"{share_chg['yoy_pct']:+.2f}% г/г" if (share_chg and share_chg.get("yoy_pct") is not None) else None
+
+    buffett_checks = [
+        _chk("Рентабельность ROE", "> 15%", f"{roe:.1f}%" if roe is not None else None, (roe >= 15.0) if roe is not None else None),
+        _chk("Отдача на капитал (ROIC)", "> 15%", f"{roic:.1f}%" if roic is not None else None, (roic >= 15.0) if roic is not None else None),
+        _chk("Валовая маржа (Moat)", "> 40%", f"{gm:.1f}%" if gm is not None else None, (gm >= 40.0) if gm is not None else None),
+        _chk("Чистая маржа", "> 15%", f"{nm:.1f}%" if nm is not None else None, (nm >= 15.0) if nm is not None else None),
+        _chk("Консервативный долг", "D/E < 0.8x или Чистый кэш", buf_debt_act, buf_debt_pass),
+        _chk("Покрытие процентов", "> 10x", f"{ic:.1f}x" if ic is not None else None, (ic >= 10.0) if ic is not None else None),
+        _chk("Нет размытия акций", "≤ +1% в год", buf_sh_act, buf_sh_pass),
+    ]
+
+    # 3. Питер Линч (Fidelity — GARP: рост по разумной цене)
+    lynch_pe = fpe if (fpe and fpe > 0) else pe
+    lynch_pe_lbl = f"F.P/E {fpe:.1f}x" if (fpe and fpe > 0) else (f"P/E {pe:.1f}x" if pe else None)
+    fcf_pos_pass = (fm > 0) if fm is not None else ((fcf_y > 0) if fcf_y is not None else None)
+    fcf_pos_act = f"FCF Margin {fm:.1f}%" if fm is not None else (f"FCF Yield {fcf_y:.2f}%" if fcf_y is not None else None)
+
+    lynch_checks = [
+        _chk("PEG Ratio", "< 1.20", f"{peg:.2f}" if peg is not None else None, (0 < peg <= 1.2) if peg is not None else None),
+        _chk("Рост выручки (YoY)", "> 12%", f"{rg:+.1f}%" if rg is not None else None, (rg >= 12.0) if rg is not None else None),
+        _chk("Оценка (Forward P/E)", "< 30x", lynch_pe_lbl, (0 < lynch_pe <= 30.0) if lynch_pe is not None else None),
+        _chk("Долг / Капитал (D/E)", "< 0.8x", f"{de:.2f}x" if de is not None else None, (de < 0.8) if de is not None else None),
+        _chk("Ликвидность (Current Ratio)", "> 1.2x", f"{cr:.2f}x" if cr is not None else None, (cr >= 1.2) if cr is not None else None),
+        _chk("Положительный FCF", "> 0%", fcf_pos_act, fcf_pos_pass),
+    ]
+
+    # 4. Бенджамин Грэм (Defensive Value — классическая стоимость)
+    if pe and pe > 0 and pb and pb > 0:
+        graham_num = round(pe * pb, 1)
+        graham_pb_pass = (pb <= 1.5) or (graham_num <= 22.5)
+        graham_pb_act = f"P/B {pb:.2f}x (P/E×P/B = {graham_num})"
+    elif pb is not None:
+        graham_pb_pass = pb <= 1.5
+        graham_pb_act = f"P/B {pb:.2f}x"
+    else:
+        graham_pb_pass, graham_pb_act = None, None
+
+    graham_checks = [
+        _chk("Крупный масштаб", f"> {sign}2 млрд", f"{sign}{mcap_b:.2f} млрд" if mcap_b is not None else None, (mcap_b >= 2.0) if mcap_b is not None else None),
+        _chk("Низкий P/E (TTM)", "< 15x", f"{pe:.1f}x" if pe is not None else None, (0 < pe <= 15.0) if pe is not None else None),
+        _chk("P/B или число Грэма", "P/B < 1.5x или P/E×P/B < 22.5", graham_pb_act, graham_pb_pass),
+        _chk("Ликвидность (Current Ratio)", "> 1.5x", f"{cr:.2f}x" if cr is not None else None, (cr >= 1.5) if cr is not None else None),
+        _chk("Стабильная прибыль", "В плюсе все 3-4 года", prof_actual, all_profitable),
+        _chk("Выплата дивидендов", "> 0%", f"{div_y:.2f}%" if div_y is not None else None, (div_y > 0) if div_y is not None else None),
+    ]
+
+    screens = [
+        _pack("ackman", "Билл Акман", "Quality & FCF", "Концентрированный отбор зрелых бизнесов-монополистов с высоким свободным денежным потоком и предсказуемой прибылью.", ackman_checks),
+        _pack("buffett", "Уоррен Баффетт", "Moat & Compounder", "Поиск компаний с сильным экономическим рвом (Moat), высокой рентабельностью капитала и консервативным балансом.", buffett_checks),
+        _pack("lynch", "Питер Линч", "GARP · Рост по цене", "Стратегия «рост по разумной цене»: быстрорастущие компании с низким PEG и здоровым балансом.", lynch_checks),
+        _pack("graham", "Бенджамин Грэм", "Defensive Value", "Классический защитный отбор недооценённых акций с запасом прочности по мультипликаторам и дивидендам.", graham_checks),
+    ]
+    return {"applicable": True, "note": None, "screens": screens}
+
+
 def _build_flags(m: dict, scores: dict, earnings: list, tech: dict | None, bal_sheet: dict | None, share_chg: dict | None) -> list[dict]:
     pros: list[dict] = []
     cons: list[dict] = []
@@ -1984,6 +2141,7 @@ def _compute_company(display_ticker: str) -> dict:
             "pe": loc["pe"], "forward_pe": None, "pb": loc["pb"], "p_fcf": None, "ps": None, "peg": None,
             "ev_b": None, "ev_ebitda": None, "ev_sales": None, "ev_fcf": None,
             "earnings_yield": round(100 / loc["pe"], 2) if loc["pe"] else None, "fcf_yield": None,
+            "fcf_to_ni": None, "debt_to_ebitda": None,
             "roe": loc["roe"], "roic": None, "roa": None, "roce": None,
             "gross_margin": loc["gross_margin"], "op_margin": None, "ebitda_margin": None,
             "net_margin": loc["net_margin"], "fcf_margin": None, "rd_pct": None, "tax_rate_pct": None,
@@ -2007,7 +2165,7 @@ def _compute_company(display_ticker: str) -> dict:
             },
             "splits": [], "share_stats": None, "news": [],
             "flags": _build_flags(metrics, scores, [], None, None, None),
-            "scores": scores, "health_scores": {}, "fair_value": None, "metrics": metrics,
+            "scores": scores, "health_scores": {}, "super_investors": None, "fair_value": None, "metrics": metrics,
             "annual_history": [], "cashflow_history": [], "balance_history": [],
             "balance_sheet": None, "share_change": None, "reverse_dcf": _calc_reverse_dcf(loc["pe"]),
             "analyst": None, "price_targets": None, "financial_forecast": None,
@@ -2080,6 +2238,7 @@ def _compute_company(display_ticker: str) -> dict:
         raise ValueError(f"Не удалось найти котировки для тикера «{display_ticker}». Проверьте написание (для Европы нужен суффикс, например ASML.AS или SAP.DE).")
 
     currency = str(profile_fh.get("currency") or deep.get("currency") or currency).upper()
+    sign = CURRENCY_SIGN.get(currency, currency + " ")
     sector = override_sector or profile_fh.get("finnhubIndustry") or "Technology"
     name = override_name or profile_fh.get("name") or t
     mcap_b = round(float(profile_fh["marketCapitalization"]) / 1000, 2) if profile_fh.get("marketCapitalization") else deep.get("market_cap_b")
@@ -2162,6 +2321,7 @@ def _compute_company(display_ticker: str) -> dict:
         "ev_ebitda": _safe_num(deep.get("ev_ebitda") or fh_metrics.get("enterpriseValue/ebitdaTTM"), 1),
         "ev_sales": deep.get("ev_sales"), "ev_fcf": ev_fcf_val,
         "earnings_yield": earn_yield, "fcf_yield": fcf_yield,
+        "fcf_to_ni": deep.get("fcf_to_ni"), "debt_to_ebitda": deep.get("debt_to_ebitda"),
         "roe": _safe_num(deep.get("roe") or fh_metrics.get("roeTTM"), 1),
         "roic": _safe_num(deep.get("roic") or fh_metrics.get("roiTTM"), 1),
         "roa": _safe_num(deep.get("roa") or fh_metrics.get("roaTTM"), 1), "roce": deep.get("roce"),
@@ -2206,7 +2366,9 @@ def _compute_company(display_ticker: str) -> dict:
         yf_info["employees"] = fv["employees"]
 
     bal_sheet, share_chg = deep.get("balance_sheet"), deep.get("share_change")
+    cf_hist = deep.get("cashflow_history", [])
     scores = _score_company(metrics, sector, fin_fc if fin_fc else None, health_scores, bal_sheet)
+    super_investors = _calc_superinvestor_screens(metrics, mcap_b, annual_history, cf_hist, bal_sheet, share_chg, is_financial, sign=sign)
     rev_dcf = _calc_reverse_dcf(metrics.get("pe"), metrics.get("forward_pe"), op_margin=metrics.get("op_margin"), net_margin=metrics.get("net_margin"))
     flags = _build_flags(metrics, scores, earnings, tech if tech else None, bal_sheet, share_chg)
 
@@ -2233,13 +2395,14 @@ def _compute_company(display_ticker: str) -> dict:
 
     return {
         "ticker": display_ticker, "resolved_ticker": t, "name": name, "market": market_label,
-        "sector": sector, "currency": currency, "currency_sign": CURRENCY_SIGN.get(currency, currency + " "),
+        "sector": sector, "currency": currency, "currency_sign": sign,
         "market_cap_b": mcap_b, "price": price, "change_pct": change_pct, "market_note": market_note,
         "report_period": deep.get("report_period", "TTM"), "profile": curated_profile,
         "company_profile": company_profile, "splits": deep.get("splits", []),
         "share_stats": share_stats if share_stats else None, "news": news, "flags": flags,
-        "scores": scores, "health_scores": health_scores, "fair_value": None, "metrics": metrics,
-        "annual_history": annual_history, "cashflow_history": deep.get("cashflow_history", []),
+        "scores": scores, "health_scores": health_scores, "super_investors": super_investors,
+        "fair_value": None, "metrics": metrics,
+        "annual_history": annual_history, "cashflow_history": cf_hist,
         "balance_history": deep.get("balance_history", []), "balance_sheet": bal_sheet,
         "share_change": share_chg, "reverse_dcf": rev_dcf, "analyst": analyst, "price_targets": pt,
         "financial_forecast": fin_fc if fin_fc else None, "earnings": earnings,
@@ -2260,7 +2423,7 @@ def analyze_company(raw_ticker: str) -> dict:
     if not display_ticker:
         raise ValueError("Введите тикер компании.")
 
-    full_key = f"full_res_v10:{display_ticker}"
+    full_key = f"full_res_v11:{display_ticker}"
     cached = _cache_get(full_key, FULL_RESULT_TTL_SEC)
     if cached is not None and not (_is_partial_result(cached) and _cache_age(full_key) > PARTIAL_FULL_TTL_SEC):
         return cached
@@ -2279,10 +2442,4 @@ def analyze_company(raw_ticker: str) -> dict:
 
 if __name__ == "__main__":
     res = analyze_company("AAPL")
-    print(
-        "OK:", res["name"],
-        "| Flags:", len(res["flags"]),
-        "| Targets:", res["price_targets"],
-        "| Forecast:", res["financial_forecast"],
-        "| Shorts:", res["share_stats"],
-    )
+    print("OK:", res["name"], "| SuperInvestors:", [(s["name"], f'{s["score"]}/{s["max"]}') for s in (res["super_investors"] or {}).get("screens", [])])
