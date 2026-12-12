@@ -2,8 +2,10 @@ from collections import defaultdict
 import hashlib
 import hmac
 import json
+import logging
 import os
 from pathlib import Path
+import re
 import threading
 import time
 from urllib.parse import parse_qsl
@@ -13,6 +15,13 @@ from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from company_engine import analyze_company
+
+logger = logging.getLogger("company_api")
+if not logger.handlers:
+    _log_handler = logging.StreamHandler()
+    _log_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    logger.addHandler(_log_handler)
+    logger.setLevel(logging.INFO)
 
 app = FastAPI(title="Company X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,49 +44,75 @@ async def verify_cloudflare_proxy(request: Request, call_next):
 
 RATE_LIMIT_MAX_REQ = 18
 RATE_LIMIT_WINDOW_SEC = 60
-INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
-SEARCH_CACHE_TTL_SEC = 300    # кэш подсказок поиска Yahoo (5 минут)
+INIT_DATA_MAX_AGE_SEC = 7200   # подпись Telegram действительна 2 часа
+SEARCH_CACHE_TTL_SEC = 1800    # кэш подсказок поиска (30 минут)
+_TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9._-]{0,19}$")
 
 _state_lock = threading.Lock()
+_thread_local = threading.local()
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
 _search_cache: dict[str, tuple[float, list]] = {}  # query -> (ts, results)
 
 POPULAR_COMPANIES = [
     # США
-    {"symbol": "NVDA", "name": "NVIDIA Corporation", "exchange": "NASDAQ"},
-    {"symbol": "AAPL", "name": "Apple Inc.", "exchange": "NASDAQ"},
-    {"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ"},
-    {"symbol": "AMZN", "name": "Amazon.com, Inc.", "exchange": "NASDAQ"},
-    {"symbol": "GOOGL", "name": "Alphabet Inc.", "exchange": "NASDAQ"},
-    {"symbol": "META", "name": "Meta Platforms, Inc.", "exchange": "NASDAQ"},
-    {"symbol": "TSLA", "name": "Tesla, Inc.", "exchange": "NASDAQ"},
-    {"symbol": "AVGO", "name": "Broadcom Inc.", "exchange": "NASDAQ"},
-    {"symbol": "AMD", "name": "Advanced Micro Devices", "exchange": "NASDAQ"},
-    {"symbol": "PLTR", "name": "Palantir Technologies", "exchange": "NASDAQ"},
-    {"symbol": "TSM", "name": "TSMC (ADR)", "exchange": "NYSE"},
-    {"symbol": "BRK-B", "name": "Berkshire Hathaway", "exchange": "NYSE"},
-    {"symbol": "JPM", "name": "JPMorgan Chase & Co.", "exchange": "NYSE"},
-    {"symbol": "LLY", "name": "Eli Lilly and Company", "exchange": "NYSE"},
-    {"symbol": "KO", "name": "The Coca-Cola Company", "exchange": "NYSE"},
-    {"symbol": "BABA", "name": "Alibaba Group (ADR)", "exchange": "NYSE"},
+    {"symbol": "NVDA", "name": "NVIDIA Corporation", "exchange": "NASDAQ", "aliases": "нвидиа нвидия"},
+    {"symbol": "AAPL", "name": "Apple Inc.", "exchange": "NASDAQ", "aliases": "эпл эппл айфон"},
+    {"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ", "aliases": "майкрософт"},
+    {"symbol": "AMZN", "name": "Amazon.com, Inc.", "exchange": "NASDAQ", "aliases": "амазон"},
+    {"symbol": "GOOGL", "name": "Alphabet Inc.", "exchange": "NASDAQ", "aliases": "гугл алфабет google"},
+    {"symbol": "META", "name": "Meta Platforms, Inc.", "exchange": "NASDAQ", "aliases": "мета фейсбук facebook"},
+    {"symbol": "TSLA", "name": "Tesla, Inc.", "exchange": "NASDAQ", "aliases": "тесла"},
+    {"symbol": "AVGO", "name": "Broadcom Inc.", "exchange": "NASDAQ", "aliases": "бродком"},
+    {"symbol": "AMD", "name": "Advanced Micro Devices", "exchange": "NASDAQ", "aliases": "амд"},
+    {"symbol": "INTC", "name": "Intel Corporation", "exchange": "NASDAQ", "aliases": "интел"},
+    {"symbol": "QCOM", "name": "Qualcomm Incorporated", "exchange": "NASDAQ", "aliases": "квалком"},
+    {"symbol": "PLTR", "name": "Palantir Technologies", "exchange": "NASDAQ", "aliases": "палантир"},
+    {"symbol": "NFLX", "name": "Netflix, Inc.", "exchange": "NASDAQ", "aliases": "нетфликс"},
+    {"symbol": "ORCL", "name": "Oracle Corporation", "exchange": "NYSE", "aliases": "оракл"},
+    {"symbol": "UBER", "name": "Uber Technologies, Inc.", "exchange": "NYSE", "aliases": "убер"},
+    {"symbol": "TSM", "name": "TSMC (ADR)", "exchange": "NYSE", "aliases": "тсмц taiwan semiconductor"},
+    {"symbol": "BRK-B", "name": "Berkshire Hathaway", "exchange": "NYSE", "aliases": "беркшир баффетт brk.b"},
+    {"symbol": "JPM", "name": "JPMorgan Chase & Co.", "exchange": "NYSE", "aliases": "джейпи морган"},
+    {"symbol": "V", "name": "Visa Inc.", "exchange": "NYSE", "aliases": "виза"},
+    {"symbol": "MA", "name": "Mastercard Incorporated", "exchange": "NYSE", "aliases": "мастеркард"},
+    {"symbol": "LLY", "name": "Eli Lilly and Company", "exchange": "NYSE", "aliases": "эли лилли"},
+    {"symbol": "KO", "name": "The Coca-Cola Company", "exchange": "NYSE", "aliases": "кока кола"},
+    {"symbol": "PEP", "name": "PepsiCo, Inc.", "exchange": "NASDAQ", "aliases": "пепси"},
+    {"symbol": "WMT", "name": "Walmart Inc.", "exchange": "NYSE", "aliases": "волмарт"},
+    {"symbol": "COST", "name": "Costco Wholesale", "exchange": "NASDAQ", "aliases": "костко"},
+    {"symbol": "XOM", "name": "Exxon Mobil Corporation", "exchange": "NYSE", "aliases": "эксон"},
+    {"symbol": "CVX", "name": "Chevron Corporation", "exchange": "NYSE", "aliases": "шеврон"},
+    {"symbol": "BABA", "name": "Alibaba Group (ADR)", "exchange": "NYSE", "aliases": "алибаба"},
+    {"symbol": "PDD", "name": "PDD Holdings (ADR)", "exchange": "NASDAQ", "aliases": "тему temu pinduoduo"},
+    {"symbol": "MELI", "name": "MercadoLibre, Inc.", "exchange": "NASDAQ", "aliases": "меркадо"},
+    {"symbol": "NU", "name": "Nu Holdings Ltd.", "exchange": "NYSE", "aliases": "нубанк nubank"},
     # Казахстан (KASE / AIX / GDR)
-    {"symbol": "KSPI", "name": "Kaspi.kz (NASDAQ / KASE)", "exchange": "NASDAQ/KASE"},
-    {"symbol": "HSBK", "name": "Halyk Bank (KASE / GDR)", "exchange": "KASE/LSE"},
-    {"symbol": "KZAP", "name": "Казатомпром (KASE / GDR)", "exchange": "KASE/LSE"},
-    {"symbol": "AIRA", "name": "Air Astana (AIX / GDR)", "exchange": "AIX/LSE"},
-    {"symbol": "KMGZ", "name": "КазМунайГаз", "exchange": "KASE"},
-    {"symbol": "CCBN", "name": "Банк ЦентрКредит", "exchange": "KASE"},
-    {"symbol": "KCEL", "name": "Kcell", "exchange": "KASE"},
-    {"symbol": "KZTK", "name": "Казахтелеком", "exchange": "KASE"},
-    {"symbol": "KEGC", "name": "KEGOC", "exchange": "KASE"},
-    {"symbol": "KZTO", "name": "КазТрансОйл", "exchange": "KASE"},
+    {"symbol": "KSPI", "name": "Kaspi.kz (NASDAQ / KASE)", "exchange": "NASDAQ/KASE", "aliases": "каспи"},
+    {"symbol": "HSBK", "name": "Halyk Bank (KASE / GDR)", "exchange": "KASE/LSE", "aliases": "халык народный банк hsbk.il"},
+    {"symbol": "KZAP", "name": "Казатомпром (KASE / GDR)", "exchange": "KASE/LSE", "aliases": "казатомпром kap kap.il"},
+    {"symbol": "AIRA", "name": "Air Astana (AIX / GDR)", "exchange": "AIX/LSE", "aliases": "эйр астана aira.il"},
+    {"symbol": "KMGZ", "name": "КазМунайГаз", "exchange": "KASE", "aliases": "казмунайгаз кмг"},
+    {"symbol": "CCBN", "name": "Банк ЦентрКредит", "exchange": "KASE", "aliases": "бцк центркредит bcc"},
+    {"symbol": "KCEL", "name": "Kcell", "exchange": "KASE", "aliases": "кселл актив activ"},
+    {"symbol": "KZTK", "name": "Казахтелеком", "exchange": "KASE", "aliases": "казахтелеком"},
+    {"symbol": "KEGC", "name": "KEGOC", "exchange": "KASE", "aliases": "кегок"},
+    {"symbol": "KZTO", "name": "КазТрансОйл", "exchange": "KASE", "aliases": "казтрансойл кто"},
     # Европа
-    {"symbol": "ASML.AS", "name": "ASML Holding N.V.", "exchange": "Euronext"},
-    {"symbol": "SAP.DE", "name": "SAP SE", "exchange": "XETRA"},
-    {"symbol": "MC.PA", "name": "LVMH Moët Hennessy", "exchange": "Euronext"},
-    {"symbol": "NVO", "name": "Novo Nordisk (ADR)", "exchange": "NYSE"},
-    {"symbol": "SIE.DE", "name": "Siemens AG", "exchange": "XETRA"},
+    {"symbol": "ASML.AS", "name": "ASML Holding N.V.", "exchange": "Euronext", "aliases": "асмл"},
+    {"symbol": "SAP.DE", "name": "SAP SE", "exchange": "XETRA", "aliases": "сап"},
+    {"symbol": "MC.PA", "name": "LVMH Moët Hennessy", "exchange": "Euronext", "aliases": "лвмх луи виттон"},
+    {"symbol": "NVO", "name": "Novo Nordisk (ADR)", "exchange": "NYSE", "aliases": "ново нордиск"},
+    {"symbol": "SIE.DE", "name": "Siemens AG", "exchange": "XETRA", "aliases": "сименс"},
 ]
+
+
+def _get_search_session() -> requests.Session:
+    sess = getattr(_thread_local, "search_session", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0"})
+        _thread_local.search_session = sess
+    return sess
 
 
 def _client_ip(request: Request) -> str:
@@ -235,48 +270,72 @@ def search_companies(
     x_telegram_init_data: str = Header(default=""),
 ):
     verify_telegram_access(x_telegram_init_data)
-    query = q.strip().upper()
+    raw_q = q.strip()
+    query_up = raw_q.upper()
+    query_lo = raw_q.lower()
     now = time.time()
 
     with _state_lock:
-        cached = _search_cache.get(query)
+        cached = _search_cache.get(query_up)
         if cached and (now - cached[0]) < SEARCH_CACHE_TTL_SEC:
             return {"results": cached[1]}
 
-    results = []
-    seen = set()
+    ranked_local: list[tuple[int, dict]] = []
+    seen: set[str] = set()
 
     for item in POPULAR_COMPANIES:
-        if query in item["symbol"].upper() or query in item["name"].upper():
-            results.append(item)
-            seen.add(item["symbol"])
+        sym_up = item["symbol"].upper()
+        name_up = item["name"].upper()
+        aliases_lo = item.get("aliases", "").lower()
 
-    try:
-        resp = requests.get(
-            "https://query2.finance.yahoo.com/v1/finance/search",
-            params={"q": q.strip(), "quotesCount": 8, "newsCount": 0},
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=3,
-        )
-        if resp.ok:
-            for quote in resp.json().get("quotes", []):
-                sym = quote.get("symbol")
-                qtype = quote.get("quoteType", "")
-                if not sym or sym in seen or qtype != "EQUITY":
-                    continue
-                results.append({
-                    "symbol": sym,
-                    "name": quote.get("shortname") or quote.get("longname") or sym,
-                    "exchange": quote.get("exchDisp") or quote.get("exchange") or "",
-                })
-                seen.add(sym)
-    except Exception:
-        pass
+        rank = None
+        if sym_up == query_up or sym_up.replace("-", ".") == query_up:
+            rank = 0
+        elif sym_up.startswith(query_up):
+            rank = 1
+        elif query_up in sym_up or query_up in name_up or (aliases_lo and query_lo in aliases_lo):
+            rank = 2
+
+        if rank is not None:
+            ranked_local.append((
+                rank,
+                {"symbol": item["symbol"], "name": item["name"], "exchange": item["exchange"]},
+            ))
+            seen.add(sym_up)
+
+    ranked_local.sort(key=lambda x: x[0])
+    results = [item for _, item in ranked_local]
+
+    # Не дёргаем внешний Yahoo, если введена кириллица и уже есть локальные совпадения (например, «каспи», «халык»)
+    has_cyrillic = bool(re.search(r"[а-яё]", query_lo))
+    should_query_yahoo = not (has_cyrillic and results)
+
+    if should_query_yahoo and len(results) < 10:
+        try:
+            resp = _get_search_session().get(
+                "https://query2.finance.yahoo.com/v1/finance/search",
+                params={"q": raw_q, "quotesCount": 8, "newsCount": 0},
+                timeout=2.0,
+            )
+            if resp.ok:
+                for quote in resp.json().get("quotes", []):
+                    sym = quote.get("symbol")
+                    qtype = quote.get("quoteType", "")
+                    if not sym or sym.upper() in seen or qtype != "EQUITY":
+                        continue
+                    results.append({
+                        "symbol": sym,
+                        "name": quote.get("shortname") or quote.get("longname") or sym,
+                        "exchange": quote.get("exchDisp") or quote.get("exchange") or "",
+                    })
+                    seen.add(sym.upper())
+        except Exception:
+            pass
 
     final_res = results[:10]
     with _state_lock:
-        _search_cache[query] = (now, final_res)
-        if len(_search_cache) > 200:
+        _search_cache[query_up] = (now, final_res)
+        if len(_search_cache) > 500:
             stale = [k for k, (ts, _) in _search_cache.items() if (now - ts) >= SEARCH_CACHE_TTL_SEC]
             for k in stale:
                 _search_cache.pop(k, None)
@@ -294,9 +353,20 @@ def get_company_xray(
     rate_key = auth.get("user_id") or _client_ip(request)
     check_rate_limit(rate_key)
 
+    clean_ticker = re.sub(r"\s+", "", ticker).upper()
+    if not _TICKER_RE.match(clean_ticker):
+        raise HTTPException(
+            status_code=400,
+            detail="Некорректный формат тикера. Пример: NVDA, KSPI, BRK-B, ASML.AS.",
+        )
+
     try:
-        return analyze_company(ticker)
+        return analyze_company(clean_ticker)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ошибка при анализе компании: {e}")
+    except Exception:
+        logger.exception("Unhandled error analyzing ticker=%s", clean_ticker)
+        raise HTTPException(
+            status_code=500,
+            detail="Временная ошибка при загрузке данных компании. Попробуйте ещё раз через минуту.",
+        )
